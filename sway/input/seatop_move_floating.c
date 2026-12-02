@@ -14,6 +14,7 @@
 #include "sway/tree/arrange.h"
 #include "sway/tree/view.h"
 #include "sway/tree/workspace.h"
+#include "sway/tree/lumen_projection.h"
 
 /* Provisional policy timings, not measurements of another platform. */
 #define LUMEN_DRAG_DWELL_MS 250
@@ -65,6 +66,7 @@ static void drag_event(struct seatop_move_floating_event *e, const char *phase) 
 static struct sway_workspace *drag_target(struct seatop_move_floating_event *e,
   int *target, size_t *output_id, struct wlr_box *box) {
  *target = 0;
+ if (lumen_projection_off_origin(e->con)) return NULL;
  struct sway_cursor *cursor = e->seat->cursor;
  if (server.session_lock.lock || cursor->active_constraint || e->con->node.destroying ||
    !container_lumen_action_enabled(e->con, 2) || e->overview) return NULL;
@@ -145,6 +147,16 @@ static void update_target(struct seatop_move_floating_event *e) {
  else wl_event_source_timer_update(e->timer,LUMEN_DRAG_DWELL_MS);
 }
 
+static void pointer_move_to(struct sway_container *con, double lx, double ly) {
+ if (!con->lumen_projection_enabled || !con->pending.workspace) {
+  container_floating_move_to(con, lx, ly); return;
+ }
+ /* Pointer geometry changes do not imply a same-output desktop reassignment.
+  * Crossing outputs remains an explicit owning-output move. */
+ container_floating_translate(con, lx - con->pending.x, ly - con->pending.y);
+ if (container_floating_find_output(con) != con->pending.workspace->output)
+  container_floating_move_to(con, con->pending.x, con->pending.y);
+}
 static void finalize_move(struct sway_seat *seat) {
  struct seatop_move_floating_event *e=seat->seatop_data;
  int target;size_t output_id=0;struct wlr_box box;
@@ -160,7 +172,7 @@ static void finalize_move(struct sway_seat *seat) {
   else if (target<=2) container_lumen_tile(e->con,target-1,0,2,1);
   else container_lumen_tile(e->con,(target-3)%2,(target-3)/2,2,2);
   drag_event(e,"commit");
- } else container_floating_move_to(e->con,e->con->pending.x,e->con->pending.y);
+ } else pointer_move_to(e->con,e->con->pending.x,e->con->pending.y);
  transaction_commit_dirty();
  if(e->con->pending.x!=e->initial_x || e->con->pending.y!=e->initial_y)
   ipc_event_window(e->con,"lumen_geometry");
@@ -181,7 +193,7 @@ static void handle_pointer_motion(struct sway_seat *seat,uint32_t time_msec) {
  (void)time_msec;
  struct seatop_move_floating_event *e=seat->seatop_data;
  struct wlr_cursor *cursor=seat->cursor->cursor;
- container_floating_move_to(e->con,cursor->x-e->dx,cursor->y-e->dy);
+ pointer_move_to(e->con,cursor->x-e->dx,cursor->y-e->dy);
  update_target(e);transaction_commit_dirty();
 }
 static void handle_end(struct sway_seat *seat) {
@@ -213,6 +225,7 @@ bool seatop_lumen_cancel_drag(struct sway_seat *seat) {
 }
 
 void seatop_begin_move_floating(struct sway_seat *seat,struct sway_container *con) {
+ if (lumen_projection_off_origin(con) && (!con->view || !con->lumen_projection_enabled)) return;
  seatop_end(seat);
  struct sway_cursor *cursor=seat->cursor;
  struct seatop_move_floating_event *e=calloc(1,sizeof(*e));
