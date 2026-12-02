@@ -232,6 +232,7 @@ static const char *ipc_json_content_type_description(enum wp_content_type_v1_typ
 json_object *ipc_json_get_version(void) {
 	int major = 0, minor = 0, patch = 0;
 	json_object *version = json_object_new_object();
+	json_object_object_add(version, "desktop_rehome", json_object_new_boolean(true));
 	json_object_object_add(version, "native_window_relationships", json_object_new_boolean(true));
 
 	json_object_object_add(version, "native_file_drag_state", json_object_new_boolean(true));
@@ -863,6 +864,12 @@ static void ipc_json_describe_container(struct sway_container *c, json_object *o
 	json_object_object_add(lumen_state, "desktop_hidden", json_object_new_boolean(c->lumen_desktop_hidden != NULL));
 	struct sway_lumen_placement *saved = c->lumen_hidden ? c->lumen_hidden : c->lumen_minimized;
 	json_object_object_add(lumen_state, "restore_workspace", saved ? json_object_new_string(saved->workspace) : NULL);
+	json_object *saved_workspaces = json_object_new_array();
+	struct sway_lumen_placement *placements[] = {c->lumen_minimized, c->lumen_filled, c->lumen_hidden, c->lumen_desktop_hidden};
+	for (int i = 0; i < 4; i++) {
+		if (placements[i]) json_object_array_add(saved_workspaces, json_object_new_string(placements[i]->workspace));
+	}
+	json_object_object_add(lumen_state, "restore_workspaces", saved_workspaces);
 	json_object_object_add(lumen_state, "version", json_object_new_int(1));
 	json_object_object_add(object, "lumen_state", lumen_state);
 
