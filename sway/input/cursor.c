@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_pair.h"
 #include <assert.h>
 #include <json-c/json.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -339,7 +340,7 @@ static void hot_corner_emit(struct sway_cursor *cursor,
 void cursor_hot_corners_lock_changed(void) {
 	struct sway_seat *seat;
 	wl_list_for_each(seat, &server.input->seats, link) {
-		if (server.session_lock.lock) seatop_lumen_cancel_drag(seat);
+		if (server.session_lock.lock) { lumen_pair_cancel_resize(seat); seatop_lumen_cancel_drag(seat); }
 		/* Preserve occupancy across lock/unlock: returning cannot re-enter. */
 		hot_corner_emit(seat->cursor, hot_corner_output(seat->cursor), 0, false);
 	}

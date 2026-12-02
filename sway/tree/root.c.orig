@@ -124,6 +124,10 @@ void container_lumen_placement_free(struct sway_lumen_placement *p) {
 bool container_lumen_action_enabled(struct sway_container *con, int action) {
  if (!con || con->node.destroying || !con->view || !con->view->surface) return false;
  if (action == 0) return true;
+ if (action == 2) {
+  double minw,maxw,minh,maxh;view_get_constraints(con->view,&minw,&maxw,&minh,&maxh);
+  if (minw==maxw || minh==maxh) return false;
+ }
  const char *app = view_get_app_id(con->view);
  if (app && strcmp(app, "org.quickshell") == 0 && con->title) {
   if (strcmp(con->title, "Window Overview") == 0 || strcmp(con->title, "Quick Look") == 0) return false;
@@ -304,8 +308,48 @@ void container_lumen_minimize(struct sway_container *con) {
 
 static bool lumen_tile_margins = true;
 static int lumen_titlebar_action = 1;
+static bool lumen_edge_tiling = true, lumen_option_tiling = true;
+static bool lumen_top_edge_fill = true, lumen_top_edge_overview = true;
+static int lumen_tile_gap = 8;
+
+bool container_lumen_drag_setting(const char *name) {
+ if (strcmp(name, "edge-tiling") == 0) return lumen_edge_tiling;
+ if (strcmp(name, "option-tiling") == 0) return lumen_option_tiling;
+ if (strcmp(name, "top-edge-fill") == 0) return lumen_top_edge_fill;
+ if (strcmp(name, "top-edge-overview") == 0) return lumen_top_edge_overview;
+ return false;
+}
+
+struct sway_lumen_placement *container_lumen_snapshot(struct sway_container *con) {
+ return lumen_save(con);
+}
+
+void container_lumen_tile_box(struct sway_workspace *ws, int column, int row,
+  int columns, int rows, struct wlr_box *box) {
+ int gap = lumen_tile_margins && ws->width > 64 && ws->height > 64 ? lumen_tile_gap : 0;
+ int left = gap + (ws->width-gap)*column/columns;
+ int right = gap + (ws->width-gap)*(column+1)/columns-gap;
+ int top = gap + (ws->height-gap)*row/rows;
+ int bottom = gap + (ws->height-gap)*(row+1)/rows-gap;
+ *box = (struct wlr_box){ws->x+left, ws->y+top, right-left, bottom-top};
+}
+
 
 bool container_lumen_configure(const char *setting, const char *value) {
+ if (strcmp(setting,"tile-gap")==0) {
+  char *end=NULL;long gap=strtol(value,&end,10);
+  if (!value[0] || *end || gap<0 || gap>32) return false;
+  lumen_tile_gap=gap;return true;
+ }
+ bool *drag_setting = strcmp(setting,"edge-tiling")==0 ? &lumen_edge_tiling :
+  strcmp(setting,"option-tiling")==0 ? &lumen_option_tiling :
+  strcmp(setting,"top-edge-fill")==0 ? &lumen_top_edge_fill :
+  strcmp(setting,"top-edge-overview")==0 ? &lumen_top_edge_overview : NULL;
+ if (drag_setting) {
+  if (strcmp(value,"enable")!=0 && strcmp(value,"disable")!=0) return false;
+  *drag_setting=strcmp(value,"enable")==0;return true;
+ }
+
  if (strcmp(setting, "margins") == 0) {
   if (strcmp(value, "enable") != 0 && strcmp(value, "disable") != 0) return false;
   lumen_tile_margins = strcmp(value, "enable") == 0; return true;
@@ -337,21 +381,17 @@ void container_lumen_restore(struct sway_container *con) {
 void container_lumen_tile(struct sway_container *con, int column, int row, int columns, int rows) {
  if (!container_lumen_action_enabled(con, 2) || !con->pending.workspace || con->scratchpad) return;
  if (columns < 1 || rows < 1 || column < 0 || row < 0 || column >= columns || row >= rows) return;
+ struct sway_workspace *ws = con->pending.workspace;
+ struct wlr_box tile_box;container_lumen_tile_box(ws,column,row,columns,rows,&tile_box);
+ double minw,maxw,minh,maxh;view_get_constraints(con->view,&minw,&maxw,&minh,&maxh);
+ if (tile_box.width<minw || tile_box.height<minh || tile_box.width>maxw || tile_box.height>maxh) return;
  if (con->pending.fullscreen_mode != FULLSCREEN_NONE) container_fullscreen_disable(con);
  if (!con->lumen_filled) con->lumen_filled = lumen_save(con);
  if (!con->lumen_filled) return;
- struct sway_workspace *ws = con->pending.workspace;
  container_set_floating(con, true);
  con->pending.border = con->lumen_filled->border;
- int gap = lumen_tile_margins && ws->width > 64 && ws->height > 64 ? 8 : 0;
- int left = gap + (ws->width - gap) * column / columns;
- int right = gap + (ws->width - gap) * (column + 1) / columns - gap;
- int top = gap + (ws->height - gap) * row / rows;
- int bottom = gap + (ws->height - gap) * (row + 1) / rows - gap;
- con->pending.x = ws->x + left;
- con->pending.y = ws->y + top;
- con->pending.width = right - left;
- con->pending.height = bottom - top;
+ con->pending.x=tile_box.x;con->pending.y=tile_box.y;
+ con->pending.width=tile_box.width;con->pending.height=tile_box.height;
  arrange_workspace(ws);
  node_set_dirty(&con->node);
 }

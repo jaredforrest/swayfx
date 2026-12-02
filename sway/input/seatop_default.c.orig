@@ -14,6 +14,10 @@
 #include "sway/server.h"
 #include "sway/scene_descriptor.h"
 #include "sway/tree/view.h"
+#include "sway/tree/root.h"
+#include "sway/sway_text_node.h"
+#include "sway/ipc-server.h"
+#include <stdio.h>
 #include "sway/tree/workspace.h"
 #include "log.h"
 #include "util.h"
@@ -26,6 +30,11 @@ struct seatop_default_event {
 	uint32_t pressed_buttons[SWAY_CURSOR_PRESSED_BUTTONS_CAP];
 	size_t pressed_button_count;
 	struct gesture_tracker gestures;
+	bool traffic_armed;
+	uint64_t traffic_id;
+	int traffic_action;
+	uint64_t layout_hover_id;
+	struct sway_container *traffic_hover;
 };
 
 /*-----------------------------------------\
@@ -329,6 +338,40 @@ static bool trigger_pointer_button_binding(struct sway_seat *seat,
 	return false;
 }
 
+static void clear_traffic_hover(struct seatop_default_event *e) {
+	struct sway_container *con = e->traffic_hover;
+	e->traffic_hover = NULL;
+	if (con) {
+		for (int i = 0; i < 3; i++) {
+			sway_traffic_node_hover(con->title_bar.traffic[i], false);
+		}
+	}
+}
+
+static void default_unref(struct sway_seat *seat, struct sway_container *con) {
+	struct seatop_default_event *e = seat->seatop_data;
+	if (e->traffic_hover == con) {
+		clear_traffic_hover(e);
+	}
+}
+
+static void default_end(struct sway_seat *seat) {
+	clear_traffic_hover(seat->seatop_data);
+}
+
+static int traffic_hit(struct sway_container *con, struct sway_cursor *cursor) {
+	int x, y;
+	if (!con || con->node.destroying || !con->view || con->title_width < 96 ||
+			!wlr_scene_node_coords(&con->title_bar.tree->node, &x, &y)) return -1;
+	double cx = cursor->cursor->x - x, cy = cursor->cursor->y - y;
+	int top = (container_titlebar_height() - 12) / 2;
+	if (cy < top - 4 || cy >= top + 16) return -1;
+	for (int i = 0; i < 3; i++) {
+		if (cx >= 10 + i * 20 && cx < 30 + i * 20 && container_lumen_action_enabled(con, i)) return i;
+	}
+	return -1;
+}
+
 static void handle_button(struct sway_seat *seat, uint32_t time_msec,
 		struct wlr_input_device *device, uint32_t button,
 		enum wl_pointer_button_state state) {
@@ -363,6 +406,40 @@ static void handle_button(struct sway_seat *seat, uint32_t time_msec,
 	bool mod_resize_btn_pressed = mod_pressed && button == mod_resize_btn;
 	bool titlebar_left_btn_pressed = on_titlebar && button == BTN_LEFT;
 
+	struct seatop_default_event *e = seat->seatop_data;
+	int traffic = on_titlebar ? traffic_hit(cont, cursor) : -1;
+	if (button == BTN_LEFT && (!mod_pressed || e->traffic_armed)) {
+		if (state == WL_POINTER_BUTTON_STATE_PRESSED && traffic >= 0) {
+			e->traffic_armed = true;
+			e->traffic_id = cont->node.id;
+			e->traffic_action = traffic;
+			seat_set_focus(seat, node);
+			transaction_commit_dirty();
+			return;
+		}
+		if (state == WL_POINTER_BUTTON_STATE_RELEASED && e->traffic_armed) {
+			e->traffic_armed = false;
+			if (traffic >= 0 && cont->node.id == e->traffic_id && traffic == e->traffic_action) {
+				if (traffic == 0) view_close(cont->view);
+				else if (traffic == 1) container_lumen_minimize(cont);
+                else if (modifiers & WLR_MODIFIER_ALT) container_lumen_fill(cont);
+                else container_set_fullscreen(cont, FULLSCREEN_WORKSPACE);
+				transaction_commit_dirty();
+			}
+			return;
+		}
+	}
+ if (titlebar_left_btn_pressed && !mod_pressed && state == WL_POINTER_BUTTON_STATE_PRESSED && cont && traffic < 0) {
+  double dx = cursor->cursor->x - cursor->lumen_titlebar_x;
+  double dy = cursor->cursor->y - cursor->lumen_titlebar_y;
+  bool twice = cursor->lumen_titlebar_id == cont->node.id && cursor->lumen_titlebar_time != 0 &&
+   time_msec - cursor->lumen_titlebar_time <= 400 && dx * dx + dy * dy <= 25;
+  cursor->lumen_titlebar_id = cont->node.id;
+  cursor->lumen_titlebar_time = twice ? 0 : time_msec;
+  cursor->lumen_titlebar_x = cursor->cursor->x;
+  cursor->lumen_titlebar_y = cursor->cursor->y;
+  if (twice) { container_lumen_titlebar_action(cont); transaction_commit_dirty(); return; }
+ }
 	// Handle mouse bindings
 	if (trigger_pointer_button_binding(seat, device, button, state, modifiers,
 			on_titlebar, on_border, on_contents, on_workspace)) {
@@ -607,6 +684,25 @@ static void handle_pointer_motion(struct sway_seat *seat, uint32_t time_msec) {
 	double sx, sy;
 	struct sway_node *node = node_at_coords(seat,
 			cursor->cursor->x, cursor->cursor->y, &surface, &sx, &sy);
+
+	struct sway_container *hover_con = node && node->type == N_CONTAINER ? node->sway_container : NULL;
+	int hovered = surface ? -1 : traffic_hit(hover_con, cursor);
+	if (hovered < 0) {
+		hover_con = NULL;
+	}
+	if (e->traffic_hover != hover_con) {
+		clear_traffic_hover(e);
+		e->traffic_hover = hover_con;
+	}
+ uint64_t layout_id = hovered == 2 && container_lumen_action_enabled(hover_con, 2) ? hover_con->node.id : 0;
+ if (layout_id != e->layout_hover_id) {
+  char payload[256];
+  snprintf(payload, sizeof(payload), "{\"lumen_layout\":1,\"id\":%llu,\"x\":%.0f,\"y\":%.0f}",
+   (unsigned long long)layout_id, cursor->cursor->x, cursor->cursor->y);
+  ipc_event_tick(payload);
+  e->layout_hover_id = layout_id;
+ }
+	if (hovered >= 0) for (int i = 0; i < 3; i++) sway_traffic_node_hover(hover_con->title_bar.traffic[i], container_lumen_action_enabled(hover_con, i));
 
 	if (config->focus_follows_mouse != FOLLOWS_NO) {
 		check_focus_follows_mouse(seat, e, node);
@@ -1137,6 +1233,8 @@ static const struct sway_seatop_impl seatop_impl = {
 	.swipe_end = handle_swipe_end,
 	.touch_down = handle_touch_down,
 	.rebase = handle_rebase,
+	.unref = default_unref,
+	.end = default_end,
 	.allow_set_cursor = true,
 };
 

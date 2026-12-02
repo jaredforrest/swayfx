@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_pair.h"
 #include <float.h>
 #include <libevdev/libevdev.h>
 #include <wlr/types/wlr_cursor.h>
@@ -375,6 +376,7 @@ static int traffic_hit(struct sway_container *con, struct sway_cursor *cursor) {
 static void handle_button(struct sway_seat *seat, uint32_t time_msec,
 		struct wlr_input_device *device, uint32_t button,
 		enum wl_pointer_button_state state) {
+ if (lumen_pair_button(seat,time_msec,button,state)) return;
 	struct sway_cursor *cursor = seat->cursor;
 
 	// Determine what's under the cursor
