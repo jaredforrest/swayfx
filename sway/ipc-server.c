@@ -477,7 +477,7 @@ void ipc_event_binding(struct sway_binding *binding) {
 	json_object_put(json);
 }
 
-static void ipc_event_tick(const char *payload) {
+void ipc_event_tick(const char *payload) {
 	if (!ipc_has_event_listeners(IPC_EVENT_TICK)) {
 		return;
 	}

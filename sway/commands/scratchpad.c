@@ -7,6 +7,8 @@
 #include "sway/tree/container.h"
 #include "sway/tree/root.h"
 #include "sway/tree/workspace.h"
+#include "sway/tree/view.h"
+#include "sway/desktop/transaction.h"
 
 static void scratchpad_toggle_auto(void) {
 	struct sway_seat *seat = input_manager_current_seat();
@@ -129,4 +131,39 @@ struct cmd_results *cmd_scratchpad(int argc, char **argv) {
 	}
 
 	return cmd_results_new(CMD_SUCCESS, NULL);
+}
+
+struct cmd_results *cmd_lumen_window(int argc, char **argv) {
+ if (argc == 2) {
+  if (container_lumen_configure(argv[0], argv[1])) return cmd_results_new(CMD_SUCCESS, NULL);
+  return cmd_results_new(CMD_INVALID, "Invalid layout configuration");
+ }
+ struct cmd_results *error = checkarg(argc, "lumen_window", EXPECTED_EQUAL_TO, 1);
+ if (error) return error;
+ if (strcmp(argv[0], "show-desktop") == 0 || strcmp(argv[0], "show-desktop-on") == 0 || strcmp(argv[0], "show-desktop-off") == 0) {
+  container_lumen_show_desktop(strcmp(argv[0], "show-desktop") == 0 ? -1 : strcmp(argv[0], "show-desktop-on") == 0);
+  transaction_commit_dirty();
+  return cmd_results_new(CMD_SUCCESS, NULL);
+ }
+ struct sway_container *con = config->handler_context.container;
+ if (!con || !con->view) return cmd_results_new(CMD_INVALID, "Select an application window");
+ if (strcmp(argv[0], "close") == 0) view_close(con->view);
+ else if (strcmp(argv[0], "hide") == 0) container_lumen_hide(con);
+ else if (strcmp(argv[0], "unhide") == 0) container_lumen_unhide(con);
+ else if (strcmp(argv[0], "minimize") == 0) container_lumen_minimize(con);
+ else if (strcmp(argv[0], "fill") == 0) container_lumen_fill(con);
+ else if (strcmp(argv[0], "restore") == 0) container_lumen_restore(con);
+ else if (strcmp(argv[0], "left") == 0) container_lumen_tile(con, 0, 0, 2, 1);
+ else if (strcmp(argv[0], "right") == 0) container_lumen_tile(con, 1, 0, 2, 1);
+ else if (strcmp(argv[0], "top") == 0) container_lumen_tile(con, 0, 0, 1, 2);
+ else if (strcmp(argv[0], "bottom") == 0) container_lumen_tile(con, 0, 1, 1, 2);
+ else if (strcmp(argv[0], "top-left") == 0) container_lumen_tile(con, 0, 0, 2, 2);
+ else if (strcmp(argv[0], "top-right") == 0) container_lumen_tile(con, 1, 0, 2, 2);
+ else if (strcmp(argv[0], "bottom-left") == 0) container_lumen_tile(con, 0, 1, 2, 2);
+ else if (strcmp(argv[0], "bottom-right") == 0) container_lumen_tile(con, 1, 1, 2, 2);
+ else if (strcmp(argv[0], "fullscreen") == 0) container_set_fullscreen(con,
+  con->pending.fullscreen_mode == FULLSCREEN_NONE ? FULLSCREEN_WORKSPACE : FULLSCREEN_NONE);
+ else return cmd_results_new(CMD_INVALID, "Expected close, minimize, fill, fullscreen, hide, unhide, restore or a layout direction");
+ transaction_commit_dirty();
+ return cmd_results_new(CMD_SUCCESS, NULL);
 }
