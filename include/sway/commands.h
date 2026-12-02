@@ -190,6 +190,7 @@ sway_cmd cmd_reload;
 sway_cmd cmd_rename;
 sway_cmd cmd_resize;
 sway_cmd cmd_scratchpad;
+sway_cmd cmd_lumen_projection;
 sway_cmd cmd_lumen_window;
 sway_cmd cmd_lumen_focus_guard;
 bool lumen_focus_guard_wire_ready(void);

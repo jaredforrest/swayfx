@@ -158,6 +158,9 @@ struct sway_container {
  struct sway_lumen_placement *lumen_minimized, *lumen_filled, *lumen_hidden, *lumen_desktop_hidden;
  bool lumen_app_hidden;
  bool lumen_zoomed;
+ bool lumen_restoring, lumen_restore_serial_valid;
+ uint32_t lumen_restore_serial;
+ int lumen_restore_width, lumen_restore_height;
  int lumen_preferred_width, lumen_preferred_height;
  uint64_t lumen_pair_dialog_owner;
  struct sway_lumen_pair *lumen_pair;

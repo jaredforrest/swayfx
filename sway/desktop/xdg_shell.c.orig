@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <wayland-server-core.h>
 #include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/types/wlr_xdg_dialog_v1.h>
+#include "sway/server.h"
 #include <wlr/types/wlr_xdg_toplevel_tag_v1.h>
 #include <wlr/util/edges.h>
 #include "log.h"
@@ -18,6 +20,77 @@
 #include "sway/tree/view.h"
 #include "sway/tree/workspace.h"
 #include "sway/xdg_decoration.h"
+
+static void lumen_relationship_changed(struct sway_view *view) {
+	if (!view || !view->surface || !view->container) return;
+	if (view->container->pending.workspace) arrange_workspace(view->container->pending.workspace);
+	struct sway_seat *seat;
+	wl_list_for_each(seat, &server.input->seats, link) {
+		struct sway_node *focus = seat_get_focus(seat);
+		if (focus) seat_set_focus(seat, focus);
+	}
+}
+
+struct lumen_dialog_watch {
+	struct wlr_xdg_dialog_v1 *dialog;
+	struct wl_listener modal;
+	struct wl_listener destroy;
+};
+
+static void lumen_dialog_modal(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct lumen_dialog_watch *watch = wl_container_of(listener, watch, modal);
+	lumen_relationship_changed(view_from_wlr_xdg_surface(watch->dialog->xdg_toplevel->base));
+}
+
+static void lumen_dialog_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct lumen_dialog_watch *watch = wl_container_of(listener, watch, destroy);
+	wl_list_remove(&watch->modal.link);
+	wl_list_remove(&watch->destroy.link);
+	free(watch);
+}
+
+static void lumen_new_dialog(struct wl_listener *listener, void *data) {
+	(void)listener;
+	struct wlr_xdg_dialog_v1 *dialog = data;
+	struct lumen_dialog_watch *watch = calloc(1, sizeof(*watch));
+	if (!watch) return;
+	watch->dialog = dialog;
+	watch->modal.notify = lumen_dialog_modal;
+	watch->destroy.notify = lumen_dialog_destroy;
+	wl_signal_add(&dialog->events.set_modal, &watch->modal);
+	wl_signal_add(&dialog->events.destroy, &watch->destroy);
+}
+
+struct lumen_dialog_manager_watch {
+	struct wl_listener new_dialog;
+	struct wl_listener destroy;
+};
+
+static void lumen_dialog_manager_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct lumen_dialog_manager_watch *watch = wl_container_of(listener, watch, destroy);
+	wl_list_remove(&watch->new_dialog.link);
+	wl_list_remove(&watch->destroy.link);
+	free(watch);
+}
+
+void lumen_xdg_dialog_init(struct wl_display *display) {
+	struct wlr_xdg_wm_dialog_v1 *manager = wlr_xdg_wm_dialog_v1_create(display, 1);
+	struct lumen_dialog_manager_watch *watch = calloc(1, sizeof(*watch));
+	if (!watch) return;
+	watch->new_dialog.notify = lumen_new_dialog;
+	watch->destroy.notify = lumen_dialog_manager_destroy;
+	wl_signal_add(&manager->events.new_dialog, &watch->new_dialog);
+	wl_signal_add(&manager->events.destroy, &watch->destroy);
+}
+
+static void lumen_set_parent(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct sway_xdg_shell_view *view = wl_container_of(listener, view, lumen_set_parent);
+	lumen_relationship_changed(&view->view);
+}
 
 static struct sway_xdg_popup *popup_create(
 	struct wlr_xdg_popup *wlr_popup, struct sway_view *view,
@@ -321,7 +394,7 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 		// containers, we resize the container to match. For tiling containers,
 		// we only recenter the surface.
 		memcpy(&view->geometry, new_geo, sizeof(struct wlr_box));
-		if (container_is_floating(view->container)) {
+		if (container_is_floating(view->container) && !view->container->lumen_restoring) {
 			view_update_size(view);
 			// Only set the toplevel size the current container actually has a size.
 			if (view->container->current.width) {
@@ -334,7 +407,8 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 		view_center_and_clip_surface(view);
 	}
 
-	if (view->container->node.instruction) {
+	if (view->container->node.instruction ||
+			(view->container->lumen_restoring && view->container->lumen_restore_serial_valid)) {
 		bool successful = transaction_notify_view_ready_by_serial(view,
 				xdg_surface->current.configure_serial);
 
@@ -490,6 +564,7 @@ static void handle_unmap(struct wl_listener *listener, void *data) {
 	wl_list_remove(&xdg_shell_view->request_resize.link);
 	wl_list_remove(&xdg_shell_view->set_title.link);
 	wl_list_remove(&xdg_shell_view->set_app_id.link);
+	wl_list_remove(&xdg_shell_view->lumen_set_parent.link);
 }
 
 static void handle_map(struct wl_listener *listener, void *data) {
@@ -554,6 +629,9 @@ static void handle_map(struct wl_listener *listener, void *data) {
 	xdg_shell_view->set_app_id.notify = handle_set_app_id;
 	wl_signal_add(&toplevel->events.set_app_id,
 			&xdg_shell_view->set_app_id);
+	xdg_shell_view->lumen_set_parent.notify = lumen_set_parent;
+	wl_signal_add(&toplevel->events.set_parent,
+			&xdg_shell_view->lumen_set_parent);
 }
 
 static void handle_destroy(struct wl_listener *listener, void *data) {

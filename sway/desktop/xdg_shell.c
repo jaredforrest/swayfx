@@ -17,6 +17,7 @@
 #include "sway/output.h"
 #include "sway/tree/arrange.h"
 #include "sway/tree/container.h"
+#include "sway/tree/lumen_projection.h"
 #include "sway/tree/view.h"
 #include "sway/tree/workspace.h"
 #include "sway/xdg_decoration.h"
@@ -495,7 +496,14 @@ static void handle_request_fullscreen(struct wl_listener *listener, void *data) 
 
 	struct sway_container *container = view->container;
 	struct wlr_xdg_toplevel_requested *req = &toplevel->requested;
-	if (req->fullscreen && req->fullscreen_output && req->fullscreen_output->data) {
+ if (req->fullscreen && container->lumen_projection_enabled &&
+     ((req->fullscreen_output && (!container->pending.workspace ||
+       !container->pending.workspace->output || req->fullscreen_output->data != container->pending.workspace->output)) ||
+      !lumen_projection_prepare_fullscreen(container))) {
+  wlr_xdg_surface_schedule_configure(toplevel->base);
+  return;
+ }
+	if (req->fullscreen && !container->lumen_projection_enabled && req->fullscreen_output && req->fullscreen_output->data) {
 		struct sway_output *output = req->fullscreen_output->data;
 		struct sway_workspace *ws = output_get_active_workspace(output);
 		if (ws && !container_is_scratchpad_hidden(container) &&

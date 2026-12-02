@@ -17,6 +17,7 @@
 #include "sway/tree/workspace.h"
 #include "sway/tree/view.h"
 #include "sway/tree/lumen_pair.h"
+#include "sway/tree/lumen_projection.h"
 #include "list.h"
 #include "log.h"
 #include "util.h"
@@ -259,8 +260,9 @@ static void lumen_desktop_collect(struct sway_container *con, void *data) {
  if ((!con->view && !con->lumen_pair) || con->node.destroying || (con->view && con->lumen_pair)) return;
  if (lumen_desktop_revealed) {
   if (con->lumen_desktop_hidden) list_add(targets, con);
- } else if (!con->scratchpad && con->pending.workspace && workspace_is_visible(con->pending.workspace)) {
-  list_add(targets, con);
+ } else if (!con->scratchpad) {
+  struct sway_workspace *effective = lumen_projection_workspace(con);
+  if (effective && workspace_is_visible(effective)) list_add(targets, con);
  }
 }
 
@@ -534,6 +536,12 @@ void root_scratchpad_add_container(struct sway_container *con, struct sway_works
 
 	struct sway_container *parent = con->pending.parent;
 	struct sway_workspace *workspace = con->pending.workspace;
+ struct sway_seat *projection_seat = input_manager_current_seat();
+ struct sway_node *projection_focus = seat_get_focus(projection_seat);
+ bool projection_owned_focus = projection_focus &&
+  (projection_focus == &con->node || node_has_ancestor(projection_focus, &con->node));
+ struct sway_workspace *projection_focus_workspace = con->lumen_projection_enabled ?
+  projection_seat->workspace : NULL;
 
 	set_container_transform(workspace, con);
 
@@ -567,7 +575,14 @@ void root_scratchpad_add_container(struct sway_container *con, struct sway_works
 			arrange_workspace(workspace);
 			new_focus = seat_get_focus_inactive(seat, &workspace->node);
 		}
-		seat_set_focus(seat, new_focus);
+  if (projection_focus_workspace) {
+   if (projection_owned_focus) {
+    new_focus = seat_get_focus_inactive(seat, &projection_focus_workspace->node);
+    seat_set_focus(seat, new_focus ? new_focus : &projection_focus_workspace->node);
+   }
+  } else {
+   seat_set_focus(seat, new_focus);
+  }
 	}
 
 	// Set minimize state to minimized
@@ -667,6 +682,7 @@ void root_scratchpad_hide(struct sway_container *con) {
 	struct sway_seat *seat = input_manager_current_seat();
 	struct sway_node *focus = seat_get_focus_inactive(seat, &root->node);
 	struct sway_workspace *ws = con->pending.workspace;
+ struct sway_workspace *focus_workspace = con->lumen_projection_enabled ? seat->workspace : ws;
 
 	if (!con->pending.workspace) {
 		return;
@@ -684,7 +700,7 @@ void root_scratchpad_hide(struct sway_container *con) {
 	container_detach(con);
 	arrange_workspace(ws);
 	if (&con->node == focus || node_has_ancestor(focus, &con->node)) {
-		seat_set_focus(seat, seat_get_focus_inactive(seat, &ws->node));
+		seat_set_focus(seat, seat_get_focus_inactive(seat, &focus_workspace->node));
 	}
 	list_move_to_end(root->scratchpad, con);
 

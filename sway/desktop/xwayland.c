@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_projection.h"
 #include <float.h>
 #include <scenefx/types/wlr_scene.h>
 #include <stdbool.h>
@@ -615,6 +616,10 @@ static void handle_request_fullscreen(struct wl_listener *listener, void *data) 
 	if (xsurface->surface == NULL || !xsurface->surface->mapped) {
 		return;
 	}
+ if (xsurface->fullscreen && !lumen_projection_prepare_fullscreen(view->container)) {
+  wlr_xwayland_surface_set_fullscreen(xsurface, view->container->pending.fullscreen_mode != FULLSCREEN_NONE);
+  return;
+ }
 	container_set_fullscreen(view->container, xsurface->fullscreen);
 
 	arrange_root();

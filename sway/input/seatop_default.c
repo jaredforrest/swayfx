@@ -1,4 +1,5 @@
 #include "sway/tree/lumen_pair.h"
+#include "sway/tree/lumen_projection.h"
 #include <float.h>
 #include <libevdev/libevdev.h>
 #include <wlr/types/wlr_cursor.h>
@@ -425,7 +426,7 @@ static void handle_button(struct sway_seat *seat, uint32_t time_msec,
 				if (traffic == 0) view_close(cont->view);
 				else if (traffic == 1) container_lumen_minimize(cont);
                 else if (modifiers & WLR_MODIFIER_ALT) container_lumen_fill(cont);
-                else container_set_fullscreen(cont, FULLSCREEN_WORKSPACE);
+                else if (lumen_projection_prepare_fullscreen(cont)) container_set_fullscreen(cont, FULLSCREEN_WORKSPACE);
 				transaction_commit_dirty();
 			}
 			return;

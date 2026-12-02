@@ -1,5 +1,6 @@
 #include "sway/tree/lumen_display_spaces.h"
 #include "sway/tree/lumen_groups.h"
+#include "sway/tree/lumen_projection.h"
 #include <assert.h>
 #include <json-c/json.h>
 #include <linux/input-event-codes.h>
@@ -267,6 +268,9 @@ static void handle_seat_node_destroy(struct wl_listener *listener, void *data) {
 	// the container being destroyed.
 	bool needs_new_focus = focus &&
 		(focus == node || node_has_ancestor(focus, node));
+ struct sway_workspace *projection_focus_workspace = needs_new_focus && focus->type == N_CONTAINER &&
+  focus->sway_container->lumen_projection_enabled && seat->workspace &&
+  seat->workspace != focus->sway_container->pending.workspace ? seat->workspace : NULL;
 
 	seat_node_destroy(seat_node);
 
@@ -300,6 +304,12 @@ static void handle_seat_node_destroy(struct wl_listener *listener, void *data) {
 		next_focus = con ? &(con->node) : &(ws->node);
 	}
 
+ if (projection_focus_workspace && !projection_focus_workspace->node.destroying &&
+   workspace_is_visible(projection_focus_workspace)) {
+  next_focus = seat_get_focus_inactive(seat, &projection_focus_workspace->node);
+  if (!next_focus || next_focus->destroying) next_focus = &projection_focus_workspace->node;
+ }
+
 	if (next_focus->type == N_WORKSPACE &&
 			!workspace_is_visible(next_focus->sway_workspace)) {
 		// Do not change focus to a non-visible workspace
@@ -321,9 +331,11 @@ static void handle_seat_node_destroy(struct wl_listener *listener, void *data) {
 	} else {
 		// Setting focus_inactive
 		focus = seat_get_focus_inactive(seat, &root->node);
+  struct sway_workspace *focus_workspace = focus->type == N_CONTAINER ?
+   lumen_projection_workspace(focus->sway_container) : NULL;
 		seat_set_raw_focus(seat, next_focus);
-		if (focus->type == N_CONTAINER && focus->sway_container->pending.workspace) {
-			seat_set_raw_focus(seat, &focus->sway_container->pending.workspace->node);
+		if (focus_workspace) {
+			seat_set_raw_focus(seat, &focus_workspace->node);
 		}
 		seat_set_raw_focus(seat, focus);
 	}
@@ -1139,6 +1151,7 @@ static void set_workspace(struct sway_seat *seat,
 		}
 	}
 
+ lumen_projection_workspace_changed(seat->workspace, new_ws);
 	ipc_event_workspace(seat->workspace, new_ws, "focus");
 	seat->workspace = new_ws;
 }
@@ -1201,6 +1214,7 @@ static void seat_set_workspace_focus(struct sway_seat *seat, struct sway_node *n
 		node->sway_workspace : node->sway_container->pending.workspace;
 	struct sway_container *container = node->type == N_CONTAINER ?
 		node->sway_container : NULL;
+ if (container && lumen_projection_reserved(container)) new_workspace = lumen_projection_workspace(container);
 
 	// Deny setting focus to a view which is hidden by a fullscreen container or global
 	if (container && container_obstructing_fullscreen_container(container)) {
@@ -1505,7 +1519,7 @@ struct sway_workspace *seat_get_focused_workspace(struct sway_seat *seat) {
 		return NULL;
 	}
 	if (focus->type == N_CONTAINER) {
-		return focus->sway_container->pending.workspace;
+		return lumen_projection_workspace(focus->sway_container);
 	}
 	if (focus->type == N_WORKSPACE) {
 		return focus->sway_workspace;

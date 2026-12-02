@@ -81,6 +81,9 @@ struct sway_lumen_placement {
 };
 
 struct sway_container {
+ bool lumen_projection_enabled, lumen_projection_exhausted, lumen_projection_supported;
+ uint64_t lumen_projection_revision, lumen_projection_origin, lumen_projection_output, lumen_projection_effective;
+ uint64_t lumen_projection_family;
  uint64_t lumen_group_id;
  uint64_t lumen_group_focus;
 	struct sway_node node;
