@@ -143,6 +143,7 @@ struct sway_xdg_shell_view {
 	struct wl_listener request_fullscreen;
 	struct wl_listener set_title;
 	struct wl_listener set_app_id;
+	struct wl_listener lumen_set_parent;
 	struct wl_listener new_popup;
 	struct wl_listener map;
 	struct wl_listener unmap;

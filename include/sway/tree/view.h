@@ -168,6 +168,8 @@ struct sway_xwayland_view {
 	struct wl_listener set_title;
 	struct wl_listener set_class;
 	struct wl_listener set_role;
+	struct wl_listener lumen_set_parent;
+	struct wl_listener lumen_set_modal;
 	struct wl_listener set_startup_id;
 	struct wl_listener set_window_type;
 	struct wl_listener set_hints;
@@ -321,6 +323,12 @@ void view_map(struct sway_view *view, struct wlr_surface *wlr_surface,
 	bool fullscreen, struct wlr_output *fullscreen_output, bool decoration);
 
 void view_unmap(struct sway_view *view);
+
+// Protocol observations only; no application/document authority is inferred.
+bool lumen_view_relationship(struct sway_view *view,
+	struct sway_view **parent, int *modal);
+bool lumen_view_transient_for(struct sway_view *view, struct sway_view *ancestor);
+void lumen_view_relationship_changed(struct sway_view *view);
 
 void view_update_size(struct sway_view *view);
 void view_center_and_clip_surface(struct sway_view *view);

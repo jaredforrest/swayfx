@@ -475,6 +475,8 @@ static void handle_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&xwayland_view->set_title.link);
 	wl_list_remove(&xwayland_view->set_class.link);
 	wl_list_remove(&xwayland_view->set_role.link);
+	wl_list_remove(&xwayland_view->lumen_set_parent.link);
+	wl_list_remove(&xwayland_view->lumen_set_modal.link);
 	wl_list_remove(&xwayland_view->set_startup_id.link);
 	wl_list_remove(&xwayland_view->set_window_type.link);
 	wl_list_remove(&xwayland_view->set_hints.link);
@@ -763,6 +765,18 @@ static void handle_set_startup_id(struct wl_listener *listener, void *data) {
 	view_assign_ctx(view, ctx);
 }
 
+static void lumen_xwayland_parent(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct sway_xwayland_view *view = wl_container_of(listener, view, lumen_set_parent);
+	lumen_view_relationship_changed(&view->view);
+}
+
+static void lumen_xwayland_modal(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct sway_xwayland_view *view = wl_container_of(listener, view, lumen_set_modal);
+	lumen_view_relationship_changed(&view->view);
+}
+
 static void handle_set_window_type(struct wl_listener *listener, void *data) {
 	struct sway_xwayland_view *xwayland_view =
 		wl_container_of(listener, xwayland_view, set_window_type);
@@ -869,6 +883,11 @@ struct sway_xwayland_view *create_xwayland_view(struct wlr_xwayland_surface *xsu
 
 	wl_signal_add(&xsurface->events.set_role, &xwayland_view->set_role);
 	xwayland_view->set_role.notify = handle_set_role;
+
+	wl_signal_add(&xsurface->events.set_parent, &xwayland_view->lumen_set_parent);
+	xwayland_view->lumen_set_parent.notify = lumen_xwayland_parent;
+	wl_signal_add(&xsurface->events.set_modal, &xwayland_view->lumen_set_modal);
+	xwayland_view->lumen_set_modal.notify = lumen_xwayland_modal;
 
 	wl_signal_add(&xsurface->events.set_startup_id,
 			&xwayland_view->set_startup_id);
