@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_pair.h"
 #include <assert.h>
 #include <limits.h>
 #include <strings.h>
@@ -454,7 +455,7 @@ static void handle_key_event(struct sway_keyboard *keyboard,
 	update_keyboard_state(keyboard, event->keycode, event->state, &keyinfo);
  if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
   for (size_t i=0;i<keyinfo.translated_keysyms_len;++i) {
-   if (keyinfo.translated_keysyms[i]==XKB_KEY_Escape && seatop_lumen_cancel_drag(seat)) {
+   if (keyinfo.translated_keysyms[i]==XKB_KEY_Escape && (lumen_pair_cancel_resize(seat) || seatop_lumen_cancel_drag(seat))) {
     free(device_identifier);return;
    }
   }

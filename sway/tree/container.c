@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_pair.h"
 #include <assert.h>
 #include <drm_fourcc.h>
 #include <stdint.h>
@@ -576,6 +577,7 @@ void container_update_title_bar(struct sway_container *con) {
 }
 
 void container_destroy(struct sway_container *con) {
+ lumen_pair_destroy(con);
 	if (!sway_assert(con->node.destroying,
 				"Tried to free container which wasn't marked as destroying")) {
 		return;
@@ -614,6 +616,7 @@ void container_destroy(struct sway_container *con) {
 }
 
 void container_begin_destroy(struct sway_container *con) {
+ if(con->view && (con->lumen_pair || con->lumen_pair_restore) && lumen_pair_revealed(con))lumen_pair_prepare_action(con);
 	if (con->view) {
 		ipc_event_window(con, "close");
 	}
@@ -1082,6 +1085,7 @@ void container_set_resizing(struct sway_container *con, bool resizing) {
 }
 
 void container_set_floating(struct sway_container *container, bool enable) {
+ if(container->view && !container->lumen_desktop_hidden)lumen_pair_prepare_action(container);
 	if (container_is_floating(container) == enable) {
 		return;
 	}
@@ -1390,6 +1394,7 @@ static void container_fullscreen_global(struct sway_container *con) {
 }
 
 void container_fullscreen_disable(struct sway_container *con) {
+ if (lumen_pair_fullscreen(con,FULLSCREEN_NONE)) return;
 	if (!sway_assert(con->pending.fullscreen_mode != FULLSCREEN_NONE,
 				"Expected a fullscreen container")) {
 		return;
@@ -1443,6 +1448,7 @@ void container_fullscreen_disable(struct sway_container *con) {
 
 void container_set_fullscreen(struct sway_container *con,
 		enum sway_fullscreen_mode mode) {
+ if (lumen_pair_fullscreen(con,mode)) return;
 	if (con->pending.fullscreen_mode == mode) {
 		return;
 	}
@@ -1524,6 +1530,7 @@ int container_sibling_index(struct sway_container *child) {
 }
 
 void container_handle_fullscreen_reparent(struct sway_container *con) {
+	lumen_pair_follow_dialogs(con);
 	if (con->pending.fullscreen_mode != FULLSCREEN_WORKSPACE || !con->pending.workspace ||
 			con->pending.workspace->fullscreen == con) {
 		return;
@@ -1584,6 +1591,7 @@ void container_add_child(struct sway_container *parent,
 }
 
 void container_detach(struct sway_container *child) {
+ lumen_pair_detach(child);
 	if (child->pending.fullscreen_mode == FULLSCREEN_WORKSPACE) {
 		child->pending.workspace->fullscreen = NULL;
 	}
@@ -1712,6 +1720,7 @@ struct sway_container *container_split(struct sway_container *child,
 
 bool container_is_transient_for(struct sway_container *child,
 		struct sway_container *ancestor) {
+	if (config->popup_during_fullscreen == POPUP_SMART && child->view && lumen_pair_transient(child->view,ancestor)) return true;
 	return config->popup_during_fullscreen == POPUP_SMART &&
 		child->view && ancestor->view &&
 		view_is_transient_for(child->view, ancestor->view);

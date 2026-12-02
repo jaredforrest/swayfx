@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_pair.h"
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -145,6 +146,7 @@ static const struct cmd_handler command_handlers[] = {
 	{ "inhibit_idle", cmd_inhibit_idle },
 	{ "kill", cmd_kill },
 	{ "layout", cmd_layout },
+ { "lumen_pair", cmd_lumen_pair },
  { "lumen_window", cmd_lumen_window },
 	{ "mark", cmd_mark },
 	{ "max_render_time", cmd_max_render_time },

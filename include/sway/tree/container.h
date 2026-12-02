@@ -9,6 +9,7 @@
 #include "sway/animation_manager.h"
 #include "sway/tree/node.h"
 
+struct sway_lumen_pair;
 struct sway_view;
 struct sway_seat;
 
@@ -153,6 +154,9 @@ struct sway_container {
 	bool scratchpad;
  struct sway_lumen_placement *lumen_minimized, *lumen_filled, *lumen_hidden, *lumen_desktop_hidden;
  bool lumen_app_hidden;
+ uint64_t lumen_pair_dialog_owner;
+ struct sway_lumen_pair *lumen_pair;
+ struct sway_lumen_placement *lumen_pair_restore;
 
 	// Stores last output size and position for adjusting coordinates of
 	// scratchpad windows.
@@ -214,6 +218,7 @@ void container_lumen_tile(struct sway_container *con, int column, int row, int c
 void container_lumen_hide(struct sway_container *con);
 void container_lumen_unhide(struct sway_container *con);
 void container_lumen_placement_free(struct sway_lumen_placement *placement);
+void container_lumen_restore_snapshot(struct sway_container *con,struct sway_lumen_placement *placement,bool focus);
 
 void container_begin_destroy(struct sway_container *con);
 

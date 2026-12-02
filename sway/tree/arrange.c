@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_pair.h"
 #include <ctype.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -247,6 +248,7 @@ static void arrange_children(list_t *children,
 }
 
 void arrange_container(struct sway_container *container) {
+ lumen_pair_arrange(container);
 	if (config->reloading) {
 		return;
 	}

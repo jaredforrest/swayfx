@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_pair.h"
 #include <ctype.h>
 #include <float.h>
 #include <json.h>
@@ -231,6 +232,7 @@ json_object *ipc_json_get_version(void) {
 	json_object *version = json_object_new_object();
 
 	json_object_object_add(version, "native_file_drag_state", json_object_new_boolean(true));
+	json_object_object_add(version,"native_paired_layouts",json_object_new_boolean(true));
 	sscanf(SWAY_VERSION, "%d.%d.%d", &major, &minor, &patch);
 
 	json_object_object_add(version, "human_readable", json_object_new_string(SWAY_VERSION));
@@ -831,6 +833,7 @@ static void ipc_json_describe_container(struct sway_container *c, json_object *o
 	// sway doesn't track if window was resized in scratchpad, so we can't use "changed"
 	json_object_object_add(object, "scratchpad_state",
 			json_object_new_string(!c->scratchpad ? "none" : "fresh"));
+	json_object_object_add(object,"lumen_pair",lumen_pair_json(c));
 	json_object *lumen_state = json_object_new_object();
 	json_object_object_add(lumen_state, "minimised",
 		json_object_new_boolean(c->lumen_minimized != NULL));
