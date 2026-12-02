@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_display_spaces.h"
 #include "sway/tree/lumen_groups.h"
 #include "sway/tree/lumen_pair.h"
 #include <ctype.h>
@@ -976,6 +977,7 @@ json_object *ipc_json_describe_node(struct sway_node *node) {
 	switch (node->type) {
 	case N_ROOT:
   json_object_object_add(object, "window_groups", lumen_groups_json());
+  json_object_object_add(object, "display_spaces", lumen_display_spaces_json());
 		break;
 	case N_OUTPUT:
 		ipc_json_describe_enabled_output(node->sway_output, object);

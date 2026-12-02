@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_display_spaces.h"
 #include "sway/tree/lumen_groups.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -137,6 +138,7 @@ struct cmd_results *cmd_scratchpad(int argc, char **argv) {
 }
 
 struct cmd_results *cmd_lumen_window(int argc, char **argv) {
+ if(argc>0 && !strcmp(argv[0],"display-spaces"))return lumen_display_spaces_command(argc-1,argv+1);
  if (argc == 3 && strcmp(argv[0], "preferred-size") == 0) {
   char *endw, *endh;
   errno = 0;
