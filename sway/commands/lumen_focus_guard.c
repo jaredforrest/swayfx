@@ -90,6 +90,13 @@ static void canonical(json_object *value, struct bytes *out, unsigned depth, boo
  }
  }
 }
+bool lumen_guard_topology_digest(json_object *tree, unsigned char digest[32]) {
+ unsigned char *storage=malloc(LIMIT); if(!storage)return false;
+ struct bytes actual={.data=storage}; unsigned int length=0;
+ canonical(tree,&actual,0,true);
+ bool ok=!actual.failed && EVP_Digest(actual.data,actual.len,digest,&length,EVP_sha256(),NULL) && length==32;
+ free(storage); return ok;
+}
 static const unsigned char *take(struct reader *reader, size_t length) {
  if (reader->failed || length > (size_t)(reader->end - reader->next)) { reader->failed = true; return NULL; }
  const unsigned char *result = reader->next; reader->next += length; return result;
