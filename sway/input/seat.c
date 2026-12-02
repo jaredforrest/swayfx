@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_display_spaces.h"
 #include "sway/tree/lumen_groups.h"
 #include <assert.h>
 #include <json-c/json.h>
@@ -1220,6 +1221,8 @@ static void seat_set_workspace_focus(struct sway_seat *seat, struct sway_node *n
 	if (last_workspace != new_workspace && new_output) {
 		node_set_dirty(&new_output->node);
 	}
+
+	lumen_display_spaces_focus(seat, new_workspace);
 
 	// Unfocus the previous focus
 	if (last_focus) {

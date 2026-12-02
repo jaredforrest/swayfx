@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_display_spaces.h"
 /* Paired full-output placement. Client identity and restore state stay native. */
 #include <errno.h>
 #include <float.h>
@@ -92,7 +93,7 @@ static bool primary_candidate(struct sway_container *con) {
  return !top->parent && !(dialog && dialog->modal);
 }
 static bool eligible(struct sway_container *con) {
- return con && con->view && primary_candidate(con) && !con->node.destroying && con->pending.workspace &&
+ return con && lumen_display_spaces_pair_allowed(con) && con->view && primary_candidate(con) && !con->node.destroying && con->pending.workspace &&
   !con->scratchpad && !con->lumen_app_hidden && !con->lumen_minimized &&
   !con->lumen_desktop_hidden && !owns_untagged_dialog(con) && container_lumen_action_enabled(con,2);
 }
