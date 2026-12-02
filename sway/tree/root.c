@@ -1,5 +1,6 @@
 #include <scenefx/types/wlr_scene.h>
 #include <stdbool.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
@@ -394,6 +395,7 @@ bool container_lumen_configure(const char *setting, const char *value) {
   if (strcmp(value, "none") == 0) lumen_titlebar_action = 0;
   else if (strcmp(value, "fill") == 0) lumen_titlebar_action = 1;
   else if (strcmp(value, "minimize") == 0) lumen_titlebar_action = 2;
+  else if (strcmp(value, "zoom") == 0) lumen_titlebar_action = 3;
   else return false;
   return true;
  }
@@ -403,6 +405,7 @@ bool container_lumen_configure(const char *setting, const char *value) {
 void container_lumen_titlebar_action(struct sway_container *con) {
  if (lumen_titlebar_action == 1) container_lumen_fill(con);
  else if (lumen_titlebar_action == 2) container_lumen_minimize(con);
+ else if (lumen_titlebar_action == 3) container_lumen_zoom(con);
 }
 
 void container_lumen_restore_snapshot(struct sway_container *con,struct sway_lumen_placement *placement,bool focus) { lumen_restore(con,placement,focus); }
@@ -412,9 +415,71 @@ void container_lumen_restore(struct sway_container *con) {
  if (!con || !con->lumen_filled) return;
  struct sway_lumen_placement *p = con->lumen_filled;
  con->lumen_filled = NULL;
+ con->lumen_zoomed = false;
  if (con->pending.fullscreen_mode != FULLSCREEN_NONE) container_fullscreen_disable(con);
  lumen_restore(con, p, true);
  container_lumen_placement_free(p);
+}
+
+bool container_lumen_preferred_size(struct sway_container *con, int width, int height) {
+ if (!con || con->node.destroying || !con->view || !con->view->surface ||
+   width < 1 || height < 1 || width > 32768 || height > 32768) return false;
+ con->lumen_preferred_width = width;
+ con->lumen_preferred_height = height;
+ node_set_dirty(&con->node);
+ return true;
+}
+
+bool container_lumen_zoom_supported(struct sway_container *con) {
+ if (!container_lumen_action_enabled(con, 2) || !con->pending.workspace ||
+   con->scratchpad || con->pending.fullscreen_mode != FULLSCREEN_NONE ||
+   con->lumen_pair || con->lumen_pair_restore || !container_is_floating(con) ||
+   con->lumen_preferred_width < 1 || con->lumen_preferred_height < 1) return false;
+ struct sway_view *parent = NULL;
+ int modal = -1;
+ if (!lumen_view_relationship(con->view, &parent, &modal) || parent || modal == 1) return false;
+ int border = con->pending.border == B_CSD || con->pending.border == B_NONE ?
+  0 : con->pending.border_thickness;
+ double top = con->pending.border == B_NORMAL ? (double)container_titlebar_height() : border;
+ double minw, maxw, minh, maxh;
+ view_get_constraints(con->view, &minw, &maxw, &minh, &maxh);
+ return isfinite(minw) && isfinite(minh) && maxw >= 1 && maxh >= 1 &&
+  minw <= maxw && minh <= maxh &&
+  minw <= con->pending.workspace->width - 2 * border &&
+  minh <= con->pending.workspace->height - top - border;
+}
+
+bool container_lumen_zoom(struct sway_container *con) {
+ if (!container_lumen_zoom_supported(con)) return false;
+ if (con->lumen_zoomed && con->lumen_filled) {
+  container_lumen_restore(con);
+  return true;
+ }
+ struct sway_workspace *ws = con->pending.workspace;
+ int border = con->pending.border == B_CSD || con->pending.border == B_NONE ?
+  0 : con->pending.border_thickness;
+ double top = con->pending.border == B_NORMAL ? (double)container_titlebar_height() : border;
+ double minw, maxw, minh, maxh;
+ view_get_constraints(con->view, &minw, &maxw, &minh, &maxh);
+ double availablew = ws->width - 2 * border;
+ double availableh = ws->height - top - border;
+ if (availablew < 1 || availableh < 1 || minw > availablew || minh > availableh) return false;
+ double width = fmin(availablew, fmin(maxw, fmax(minw, con->lumen_preferred_width)));
+ double height = fmin(availableh, fmin(maxh, fmax(minh, con->lumen_preferred_height)));
+ if (!isfinite(width) || !isfinite(height) || width < 1 || height < 1) return false;
+ if (!con->lumen_filled) con->lumen_filled = lumen_save(con);
+ if (!con->lumen_filled) return false;
+ con->lumen_zoomed = true;
+ con->pending.content_width = width;
+ con->pending.content_height = height;
+ double x = fmax(ws->x, fmin(con->pending.x, ws->x + ws->width - width - 2 * border));
+ double y = fmax(ws->y, fmin(con->pending.y, ws->y + ws->height - height - top - border));
+ con->pending.content_x = x + border;
+ con->pending.content_y = y + top;
+ container_set_geometry_from_content(con);
+ arrange_workspace(ws);
+ node_set_dirty(&con->node);
+ return true;
 }
 
 void container_lumen_tile(struct sway_container *con, int column, int row, int columns, int rows) {
@@ -430,6 +495,7 @@ void container_lumen_tile(struct sway_container *con, int column, int row, int c
  if (!con->lumen_filled) return;
  container_set_floating(con, true);
  con->pending.border = con->lumen_filled->border;
+ con->lumen_zoomed = false;
  con->pending.x=tile_box.x;con->pending.y=tile_box.y;
  con->pending.width=tile_box.width;con->pending.height=tile_box.height;
  arrange_workspace(ws);
@@ -440,12 +506,13 @@ void container_lumen_fill(struct sway_container *con) {
  lumen_pair_prepare_action(con);
  if (!container_lumen_action_enabled(con, 2)) return;
  if (con->pending.fullscreen_mode != FULLSCREEN_NONE) { container_fullscreen_disable(con); return; }
- if (con->lumen_filled) {
+ if (con->lumen_filled && !con->lumen_zoomed) {
   struct sway_lumen_placement *p = con->lumen_filled; con->lumen_filled = NULL;
   lumen_restore(con, p, true); container_lumen_placement_free(p); return;
  }
- con->lumen_filled = lumen_save(con);
+ if (!con->lumen_filled) con->lumen_filled = lumen_save(con);
  if (!con->lumen_filled) return;
+ con->lumen_zoomed = false;
  struct sway_workspace *ws = con->pending.workspace;
  container_set_floating(con, true);
  con->pending.border = con->lumen_filled->border;
