@@ -18,6 +18,9 @@
 struct sway_cursor {
 	struct sway_seat *seat;
 	struct wlr_cursor *cursor;
+	size_t hot_corner_output_id;
+	int hot_corner;
+	double hot_corner_x, hot_corner_y;
 	uint64_t lumen_titlebar_id;
 	uint32_t lumen_titlebar_time;
 	double lumen_titlebar_x, lumen_titlebar_y;
@@ -102,6 +105,7 @@ struct sway_cursor *sway_cursor_create(struct sway_seat *seat);
  */
 void cursor_rebase(struct sway_cursor *cursor);
 void cursor_rebase_all(void);
+void cursor_hot_corners_lock_changed(void);
 void cursor_update_image(struct sway_cursor *cursor, struct sway_node *node);
 
 void cursor_handle_activity_from_idle_source(struct sway_cursor *cursor,
