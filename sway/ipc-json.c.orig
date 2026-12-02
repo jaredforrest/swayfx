@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_groups.h"
 #include "sway/tree/lumen_pair.h"
 #include <ctype.h>
 #include <float.h>
@@ -233,6 +234,8 @@ static const char *ipc_json_content_type_description(enum wp_content_type_v1_typ
 json_object *ipc_json_get_version(void) {
 	int major = 0, minor = 0, patch = 0;
 	json_object *version = json_object_new_object();
+ json_object_object_add(version, "native_window_groups", json_object_new_boolean(true));
+ json_object_object_add(version, "native_window_group_presentation", json_object_new_boolean(true));
 	json_object_object_add(version, "desktop_rehome", json_object_new_boolean(true));
 	json_object_object_add(version, "native_window_relationships", json_object_new_boolean(true));
 
@@ -858,6 +861,7 @@ static void ipc_json_describe_container(struct sway_container *c, json_object *o
 			json_object_new_string(!c->scratchpad ? "none" : "fresh"));
 	json_object_object_add(object,"lumen_pair",lumen_pair_json(c));
 	json_object *lumen_state = json_object_new_object();
+ json_object_object_add(lumen_state, "group_hidden", json_object_new_boolean(!lumen_groups_visible(c)));
 	json_object_object_add(lumen_state, "minimised",
 		json_object_new_boolean(c->lumen_minimized != NULL));
 	json_object_object_add(lumen_state, "filled",
@@ -971,6 +975,7 @@ json_object *ipc_json_describe_node(struct sway_node *node) {
 
 	switch (node->type) {
 	case N_ROOT:
+  json_object_object_add(object, "window_groups", lumen_groups_json());
 		break;
 	case N_OUTPUT:
 		ipc_json_describe_enabled_output(node->sway_output, object);
