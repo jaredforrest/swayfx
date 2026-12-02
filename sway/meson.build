@@ -239,6 +239,7 @@ sway_sources = files(
 	'tree/node.c',
 	'tree/root.c',
  'tree/lumen_pair.c',
+ 'tree/lumen_groups.c',
 	'tree/view.c',
 	'tree/workspace.c',
 	'tree/output.c',

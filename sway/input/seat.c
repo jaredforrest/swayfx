@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_groups.h"
 #include <assert.h>
 #include <json-c/json.h>
 #include <linux/input-event-codes.h>
@@ -1211,6 +1212,7 @@ static void seat_set_workspace_focus(struct sway_seat *seat, struct sway_node *n
 		return;
 	}
 
+ if (container && container->view) lumen_groups_focus(container);
 	// Find the output's last workspace, which might have to be removed if empty
 	struct sway_output *new_output =
 		new_workspace ? new_workspace->output : NULL;

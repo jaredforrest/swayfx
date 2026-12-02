@@ -18,6 +18,7 @@
 #include "sway/ipc-json.h"
 #include "sway/scene_descriptor.h"
 #include "sway/server.h"
+#include "sway/lock.h"
 #include "sway/tree/container.h"
 #include "sway/tree/root.h"
 #include "sway/tree/view.h"
@@ -238,6 +239,7 @@ json_object *ipc_json_get_version(void) {
 	json_object_object_add(version, "native_file_drag_state", json_object_new_boolean(true));
 	json_object_object_add(version,"native_paired_layouts",json_object_new_boolean(true));
 	sscanf(SWAY_VERSION, "%d.%d.%d", &major, &minor, &patch);
+	json_object_object_add(version,"lumen_session_lock",session_lock_state_json());
 
 	json_object_object_add(version, "human_readable", json_object_new_string(SWAY_VERSION));
 	json_object_object_add(version, "native_edge_tiling", json_object_new_boolean(true));
