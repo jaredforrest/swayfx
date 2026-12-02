@@ -230,6 +230,7 @@ json_object *ipc_json_get_version(void) {
 	int major = 0, minor = 0, patch = 0;
 	json_object *version = json_object_new_object();
 
+	json_object_object_add(version, "native_file_drag_state", json_object_new_boolean(true));
 	sscanf(SWAY_VERSION, "%d.%d.%d", &major, &minor, &patch);
 
 	json_object_object_add(version, "human_readable", json_object_new_string(SWAY_VERSION));
@@ -1330,6 +1331,11 @@ json_object *ipc_json_describe_seat(struct sway_seat *seat) {
 	json_object_object_add(object, "focus",
 		json_object_new_int(focus ? focus->id : 0));
 
+	json_object *drag = json_object_new_object();
+	json_object_object_add(drag, "version", json_object_new_int(1));
+	json_object_object_add(drag, "active", json_object_new_boolean(seat->lumen_drag_active));
+	json_object_object_add(drag, "serial", json_object_new_int64(seat->lumen_drag_serial));
+	json_object_object_add(object, "lumen_drag", drag);
 	json_object *devices = json_object_new_array();
 	struct sway_seat_device *device = NULL;
 	wl_list_for_each(device, &seat->devices, link) {

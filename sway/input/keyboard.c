@@ -6,6 +6,7 @@
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_keyboard.h>
+#include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_keyboard_group.h>
 #include <xkbcommon/xkbcommon-names.h>
 #include "sway/commands.h"
@@ -460,6 +461,16 @@ static void handle_key_event(struct sway_keyboard *keyboard,
  }
 
 
+	// Cancel the actual data offer before any application binding handles Escape.
+	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED && wlr_seat->drag && wlr_seat->drag->source) {
+		for (size_t i = 0; i < keyinfo.raw_keysyms_len; ++i) {
+			if (keyinfo.raw_keysyms[i] == XKB_KEY_Escape) {
+				wlr_data_source_destroy(wlr_seat->drag->source);
+				free(device_identifier);
+				return;
+			}
+		}
+	}
 	bool handled = false;
 	// Identify active release binding
 	struct sway_binding *binding_released = NULL;
