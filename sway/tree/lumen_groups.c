@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_display_spaces.h"
 /* Independent scene visibility; never changes document placement or hide reasons. */
 #include <errno.h>
 #include <inttypes.h>
@@ -69,6 +70,7 @@ static void suspension_check(struct sway_container *con, void *data) {
  if (con->lumen_desktop_hidden && !strcmp(con->lumen_desktop_hidden->workspace, s->ws->name)) s->suspended = true;
 }
 static bool suspended(uint64_t id) {
+ if(!lumen_display_spaces_separate())return true;
  struct suspension s = {.ws = workspace(id)};
  if (!s.ws || !s.ws->output || root->fullscreen_global) return true;
  root_for_each_container(suspension_check, &s);
@@ -237,6 +239,7 @@ struct cmd_results *lumen_groups_command(int argc, char **argv) {
   if (one_at_a_time != value) {one_at_a_time = value; revision++;}
  } else if (argc == 2 && (!strcmp(action, "on") || !strcmp(action, "off"))) {
   bool value = !strcmp(action, "on");
+  if (value && !lumen_display_spaces_separate()) return cmd_results_new(CMD_INVALID, "Window groups require separate display spaces");
   if (enabled != value) {
    enabled = value; revision++;
    if (!value) {memset(groups, 0, sizeof(groups)); root_for_each_container(clear_member, NULL);}
@@ -309,7 +312,7 @@ json_object *lumen_groups_json(void) {
  json_object_object_add(state, "enabled", json_object_new_boolean(enabled));
  json_object_object_add(state, "window_mode", json_object_new_string(one_at_a_time ? "one_at_a_time" : "all_together"));
  json_object_object_add(state, "revision", json_object_new_int64(revision));
- json_object_object_add(state, "separate_displays", json_object_new_boolean(true));
+ json_object_object_add(state, "separate_displays", json_object_new_boolean(lumen_display_spaces_separate()));
  json_object_object_add(state, "locked", json_object_new_boolean(server.session_lock.lock != NULL));
  json_object_object_add(state, "groups", items);
  for (size_t i = 0; i < GROUP_LIMIT; i++) if (groups[i].id) {
