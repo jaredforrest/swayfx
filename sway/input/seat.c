@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <json-c/json.h>
 #include <linux/input-event-codes.h>
 #include <string.h>
 #include <strings.h>
@@ -386,8 +387,30 @@ void drag_icons_update_position(struct sway_seat *seat) {
 	}
 }
 
+static void lumen_drag_state(struct sway_seat *seat, bool active) {
+	if (seat->lumen_drag_active == active) return;
+	seat->lumen_drag_active = active;
+	seat->lumen_drag_serial++;
+	json_object *event = json_object_new_object();
+	json_object_object_add(event, "kind", json_object_new_string("lumen-drag"));
+	json_object_object_add(event, "version", json_object_new_int(1));
+	json_object_object_add(event, "seat", json_object_new_string(seat->wlr_seat->name));
+	json_object_object_add(event, "active", json_object_new_boolean(active));
+	json_object_object_add(event, "serial", json_object_new_int64(seat->lumen_drag_serial));
+	ipc_event_tick(json_object_to_json_string_ext(event, JSON_C_TO_STRING_PLAIN));
+	json_object_put(event);
+}
+
+static void lumen_drag_drop(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct sway_drag *drag = wl_container_of(listener, drag, lumen_drop);
+	lumen_drag_state(drag->seat, false);
+}
+
 static void drag_handle_destroy(struct wl_listener *listener, void *data) {
 	struct sway_drag *drag = wl_container_of(listener, drag, destroy);
+	lumen_drag_state(drag->seat, false);
+	wl_list_remove(&drag->lumen_drop.link);
 
 	// Focus enter isn't sent during drag, so refocus the focused node, layer
 	// surface or unmanaged surface.
@@ -452,6 +475,9 @@ static void handle_start_drag(struct wl_listener *listener, void *data) {
 
 	drag->destroy.notify = drag_handle_destroy;
 	wl_signal_add(&wlr_drag->events.destroy, &drag->destroy);
+	drag->lumen_drop.notify = lumen_drag_drop;
+	wl_signal_add(&wlr_drag->events.drop, &drag->lumen_drop);
+	lumen_drag_state(seat, true);
 
 	struct wlr_drag_icon *wlr_drag_icon = wlr_drag->icon;
 	if (wlr_drag_icon != NULL) {
