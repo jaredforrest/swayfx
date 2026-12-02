@@ -11,6 +11,7 @@
 #include "sway/desktop/idle_inhibit_v1.h"
 #include "sway/desktop/transaction.h"
 #include "sway/tree/lumen_groups.h"
+#include "sway/tree/lumen_projection.h"
 #include "sway/input/cursor.h"
 #include "sway/input/input-manager.h"
 #include "sway/output.h"
@@ -393,7 +394,7 @@ static void disable_container(struct sway_container *con) {
 		for (int i = 0; i < con->current.children->length; i++) {
 			struct sway_container *child = con->current.children->items[i];
 
-			wlr_scene_node_reparent(&child->scene_tree->node, con->content_tree);
+			if (!lumen_projection_reserved(child)) wlr_scene_node_reparent(&child->scene_tree->node, con->content_tree);
 
 			disable_container(child);
 		}
@@ -445,7 +446,7 @@ static void arrange_children(enum sway_container_layout layout, list_t *children
 			wlr_scene_node_set_enabled(&child->blur->node, activated);
 			wlr_scene_node_set_enabled(&child->shadow->node, false);
 			wlr_scene_node_set_enabled(&child->scene_tree->node, true);
-			wlr_scene_node_reparent(&child->scene_tree->node, content);
+			if (!lumen_projection_reserved(child)) wlr_scene_node_reparent(&child->scene_tree->node, content);
 
 			int net_height = height - title_bar_height;
 			if (activated && width > 0 && net_height > 0) {
@@ -476,7 +477,7 @@ static void arrange_children(enum sway_container_layout layout, list_t *children
 			wlr_scene_node_set_enabled(&child->blur->node, activated);
 			wlr_scene_node_set_enabled(&child->shadow->node, false);
 			wlr_scene_node_set_enabled(&child->scene_tree->node, true);
-			wlr_scene_node_reparent(&child->scene_tree->node, content);
+			if (!lumen_projection_reserved(child)) wlr_scene_node_reparent(&child->scene_tree->node, content);
 
 			int net_height = height - title_height;
 			if (activated && width > 0 && net_height > 0) {
@@ -497,7 +498,7 @@ static void arrange_children(enum sway_container_layout layout, list_t *children
 			wlr_scene_node_set_enabled(&child->blur->node, true);
 			wlr_scene_node_set_enabled(&child->shadow->node,
 					container_has_shadow(child) && child->view);
-			wlr_scene_node_reparent(&child->scene_tree->node, content);
+			if (!lumen_projection_reserved(child)) wlr_scene_node_reparent(&child->scene_tree->node, content);
 			if (width > 0 && cheight > 0) {
 				arrange_container(child, width, cheight, 0, off, true, gaps);
 				off += cheight + gaps;
@@ -515,7 +516,7 @@ static void arrange_children(enum sway_container_layout layout, list_t *children
 			wlr_scene_node_set_enabled(&child->blur->node, true);
 			wlr_scene_node_set_enabled(&child->shadow->node,
 					container_has_shadow(child) && child->view);
-			wlr_scene_node_reparent(&child->scene_tree->node, content);
+			if (!lumen_projection_reserved(child)) wlr_scene_node_reparent(&child->scene_tree->node, content);
 			if (cwidth > 0 && height > 0) {
 				arrange_container(child, cwidth, height, off, 0, true, gaps);
 				off += cwidth + gaps;
@@ -730,6 +731,12 @@ static void _arrange_container(struct sway_container *con,
 
 static void arrange_container(struct sway_container *con,
 		int width, int height, int x, int y, bool title_bar, int gaps) {
+ if (lumen_projection_reserved(con)) {
+  /* Structural-parent animation coordinates are not projection-plane coordinates. */
+  finish_animation(&con->animation_state.animation);
+  _arrange_container(con, width, height, con->current.x, con->current.y, title_bar, gaps);
+  return;
+ }
 	if (!config->animation_duration_ms || !con->view
 			|| con->animation_state.seat_is_resizing
 			|| con->animation_state.seat_is_moving_float) {
@@ -848,7 +855,7 @@ static void arrange_workspace_floating(struct sway_workspace *ws) {
 			}
 		}
 
-		wlr_scene_node_reparent(&floater->scene_tree->node, layer);
+		if (!lumen_projection_reserved(floater)) wlr_scene_node_reparent(&floater->scene_tree->node, layer);
 		wlr_scene_node_set_enabled(&floater->scene_tree->node, true);
 		wlr_scene_node_set_enabled(&floater->shadow->node, container_has_shadow(floater) && floater->view);
 		wlr_scene_node_set_enabled(&floater->border.tree->node, true);
@@ -872,13 +879,13 @@ static void disable_workspace(struct sway_workspace *ws) {
 	for (int i = 0; i < ws->current.tiling->length; i++) {
 		struct sway_container *child = ws->current.tiling->items[i];
 
-		wlr_scene_node_reparent(&child->scene_tree->node, ws->layers.tiling);
+		if (!lumen_projection_reserved(child)) wlr_scene_node_reparent(&child->scene_tree->node, ws->layers.tiling);
 		disable_container(child);
 	}
 
 	for (int i = 0; i < ws->current.floating->length; i++) {
 		struct sway_container *floater = ws->current.floating->items[i];
-		wlr_scene_node_reparent(&floater->scene_tree->node, root->layers.floating);
+		if (!lumen_projection_reserved(floater)) wlr_scene_node_reparent(&floater->scene_tree->node, root->layers.floating);
 		disable_container(floater);
 		wlr_scene_node_set_enabled(&floater->scene_tree->node, false);
 	}
@@ -929,7 +936,7 @@ static void arrange_output(struct sway_output *output, int width, int height) {
 
 		for (int i = 0; i < child->current.floating->length; i++) {
 			struct sway_container *floater = child->current.floating->items[i];
-			wlr_scene_node_reparent(&floater->scene_tree->node, root->layers.floating);
+			if (!lumen_projection_reserved(floater)) wlr_scene_node_reparent(&floater->scene_tree->node, root->layers.floating);
 			wlr_scene_node_set_enabled(&floater->scene_tree->node, activated || animating);
 		}
 
@@ -1114,6 +1121,17 @@ static void transaction_apply(struct sway_transaction *transaction) {
 	}
 }
 
+static void arrange_projection(struct sway_container *con, void *data) {
+ (void)data;
+ if (!lumen_projection_reserved(con) || !con->current.workspace ||
+     con->current.workspace != con->pending.workspace) return;
+ wlr_scene_node_reparent(&con->scene_tree->node, root->layers.floating);
+ arrange_container(con, con->current.width, con->current.height,
+  con->current.x, con->current.y, true, container_get_gaps(con));
+ wlr_scene_node_set_enabled(&con->scene_tree->node,
+  lumen_projection_presented(con) && view_is_visible(con->view));
+}
+
 static void transaction_commit_pending(void);
 
 static void transaction_progress(void) {
@@ -1125,7 +1143,9 @@ static void transaction_progress(void) {
 	}
 	transaction_apply(server.queued_transaction);
  lumen_groups_reconcile();
+ lumen_projection_reconcile();
 	arrange_root(root);
+ root_for_each_container(arrange_projection, NULL);
  lumen_groups_mask();
 	cursor_rebase_all();
 	transaction_destroy(server.queued_transaction);
