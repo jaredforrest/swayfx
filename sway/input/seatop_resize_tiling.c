@@ -7,6 +7,7 @@
 #include "sway/tree/arrange.h"
 #include "sway/tree/container.h"
 #include "sway/tree/view.h"
+#include "sway/tree/lumen_projection.h"
 
 struct seatop_resize_tiling_event {
 	struct sway_container *con;    // leaf container
@@ -118,6 +119,7 @@ static const struct sway_seatop_impl seatop_impl = {
 
 void seatop_begin_resize_tiling(struct sway_seat *seat,
 		struct sway_container *con, enum wlr_edges edge) {
+	if (lumen_projection_off_origin(con)) return;
 	seatop_end(seat);
 
 	struct seatop_resize_tiling_event *e =

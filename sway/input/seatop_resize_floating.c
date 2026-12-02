@@ -9,6 +9,7 @@
 #include "sway/tree/view.h"
 #include "sway/tree/workspace.h"
 #include "sway/tree/container.h"
+#include "sway/tree/lumen_projection.h"
 
 struct seatop_resize_floating_event {
 	struct sway_container *con;
@@ -172,6 +173,7 @@ static const struct sway_seatop_impl seatop_impl = {
 
 void seatop_begin_resize_floating(struct sway_seat *seat,
 		struct sway_container *con, enum wlr_edges edge) {
+	if (lumen_projection_off_origin(con) && (!con->view || !con->lumen_projection_enabled)) return;
 	seatop_end(seat);
 
 	struct seatop_resize_floating_event *e =
