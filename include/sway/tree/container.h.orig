@@ -157,6 +157,8 @@ struct sway_container {
 	bool scratchpad;
  struct sway_lumen_placement *lumen_minimized, *lumen_filled, *lumen_hidden, *lumen_desktop_hidden;
  bool lumen_app_hidden;
+ bool lumen_zoomed;
+ int lumen_preferred_width, lumen_preferred_height;
  uint64_t lumen_pair_dialog_owner;
  struct sway_lumen_pair *lumen_pair;
  struct sway_lumen_placement *lumen_pair_restore;
@@ -209,6 +211,9 @@ void container_destroy(struct sway_container *con);
 bool container_lumen_action_enabled(struct sway_container *con, int action);
 void container_lumen_minimize(struct sway_container *con);
 void container_lumen_fill(struct sway_container *con);
+bool container_lumen_zoom_supported(struct sway_container *con);
+bool container_lumen_zoom(struct sway_container *con);
+bool container_lumen_preferred_size(struct sway_container *con, int width, int height);
 void container_lumen_restore(struct sway_container *con);
 void container_lumen_show_desktop(int mode);
 bool container_lumen_configure(const char *setting, const char *value);
