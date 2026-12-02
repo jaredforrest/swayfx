@@ -22,6 +22,7 @@
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_export_dmabuf_v1.h>
 #include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
+#include "sway/toplevel_identity.h"
 #include <wlr/types/wlr_fixes.h>
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
@@ -110,7 +111,7 @@ static bool is_privileged(const struct wl_global *global) {
 	}
 #endif
 
-	return
+	return sway_toplevel_identity_is_privileged(global) ||
 		global == server.output_manager_v1->global ||
 		global == server.output_power_manager_v1->global ||
 		global == server.input_method->global ||
@@ -480,6 +481,10 @@ bool server_init(struct sway_server *server) {
 		wlr_foreign_toplevel_manager_v1_create(server->wl_display);
 	if (!server->foreign_toplevel_manager) {
 		sway_log(SWAY_ERROR, "Failed to create foreign toplevel manager");
+		return false;
+	}
+	if (!sway_toplevel_identity_init(server->wl_display)) {
+		sway_log(SWAY_ERROR, "Failed to create toplevel identity bridge");
 		return false;
 	}
 
