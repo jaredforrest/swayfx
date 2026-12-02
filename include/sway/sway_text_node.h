@@ -25,4 +25,7 @@ void sway_text_node_set_max_width(struct sway_text_node *node, int max_width);
 
 void sway_text_node_set_background(struct sway_text_node *node, float background[4]);
 
+struct sway_text_node *sway_traffic_node_create(struct wlr_scene_tree *parent, int action, float color[4]);
+void sway_traffic_node_hover(struct sway_text_node *node, bool hover);
+
 #endif

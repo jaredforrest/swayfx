@@ -48,6 +48,9 @@ struct text_buffer {
 	char *text;
 	struct sway_text_node props;
 
+	bool traffic;
+	bool hover;
+	int action;
 	bool visible;
 	float scale;
 	enum wl_output_subpixel subpixel;
@@ -124,8 +127,33 @@ static void render_backing_buffer(struct text_buffer *buffer) {
 	cairo_set_source_rgba(cairo, color[0], color[1], color[2], color[3]);
 	cairo_move_to(cairo, 0, (config->font_baseline - buffer->props.baseline) * scale);
 
-	render_text(cairo, config->font_description, scale, buffer->props.pango_markup,
-		"%s", buffer->text);
+	if (buffer->traffic) {
+		cairo_new_path(cairo);
+		cairo_arc(cairo, 6 * scale, 6 * scale, 5.5 * scale, 0, 6.283185307179586);
+		cairo_fill_preserve(cairo);
+		cairo_set_source_rgba(cairo, color[0] / 1.12, color[1] / 1.12, color[2] / 1.12, color[3]);
+		cairo_set_line_width(cairo, scale);
+		cairo_stroke(cairo);
+		if (buffer->hover) {
+			cairo_set_source_rgba(cairo, .2, .2, .2, 1);
+			cairo_move_to(cairo, 3.5 * scale, 6 * scale);
+			cairo_line_to(cairo, 8.5 * scale, 6 * scale);
+			if (buffer->action == 2) {
+				cairo_move_to(cairo, 6 * scale, 3.5 * scale);
+				cairo_line_to(cairo, 6 * scale, 8.5 * scale);
+			} else if (buffer->action == 0) {
+				cairo_new_path(cairo);
+				cairo_move_to(cairo, 3.5 * scale, 3.5 * scale);
+				cairo_line_to(cairo, 8.5 * scale, 8.5 * scale);
+				cairo_move_to(cairo, 8.5 * scale, 3.5 * scale);
+				cairo_line_to(cairo, 3.5 * scale, 8.5 * scale);
+			}
+			cairo_stroke(cairo);
+		}
+	} else {
+		render_text(cairo, config->font_description, scale, buffer->props.pango_markup,
+			"%s", buffer->text);
+	}
 
 	cairo_surface_flush(surface);
 
@@ -197,6 +225,11 @@ static void handle_destroy(struct wl_listener *listener, void *data) {
 
 static void text_calc_size(struct text_buffer *buffer) {
 	struct sway_text_node *props = &buffer->props;
+	if (buffer->traffic) {
+		props->width = props->height = 12;
+		wlr_scene_buffer_set_dest_size(buffer->buffer_node, 12, 12);
+		return;
+	}
 
 	cairo_surface_t *recorder = cairo_recording_surface_create(
 		CAIRO_CONTENT_COLOR_ALPHA, NULL);
@@ -301,5 +334,25 @@ void sway_text_node_set_background(struct sway_text_node *node, float background
 		return;
 	}
 	memcpy(&node->background, background, sizeof(*background) * 4);
+	render_backing_buffer(buffer);
+}
+
+struct sway_text_node *sway_traffic_node_create(struct wlr_scene_tree *parent,
+		int action, float color[4]) {
+	struct sway_text_node *node = sway_text_node_create(parent, "", color, false);
+	if (!node) return NULL;
+	struct text_buffer *buffer = wl_container_of(node, buffer, props);
+	buffer->traffic = true;
+	buffer->action = action;
+	text_calc_size(buffer);
+	render_backing_buffer(buffer);
+	return node;
+}
+
+void sway_traffic_node_hover(struct sway_text_node *node, bool hover) {
+	if (!node) return;
+	struct text_buffer *buffer = wl_container_of(node, buffer, props);
+	if (buffer->hover == hover) return;
+	buffer->hover = hover;
 	render_backing_buffer(buffer);
 }

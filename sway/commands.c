@@ -145,6 +145,7 @@ static const struct cmd_handler command_handlers[] = {
 	{ "inhibit_idle", cmd_inhibit_idle },
 	{ "kill", cmd_kill },
 	{ "layout", cmd_layout },
+ { "lumen_window", cmd_lumen_window },
 	{ "mark", cmd_mark },
 	{ "max_render_time", cmd_max_render_time },
 	{ "move", cmd_move },

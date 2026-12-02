@@ -233,7 +233,13 @@ json_object *ipc_json_get_version(void) {
 	sscanf(SWAY_VERSION, "%d.%d.%d", &major, &minor, &patch);
 
 	json_object_object_add(version, "human_readable", json_object_new_string(SWAY_VERSION));
-	json_object_object_add(version, "sway_original_version", json_object_new_string(SWAY_ORIGINAL_VERSION));
+	json_object_object_add(version, "native_window_controls", json_object_new_boolean(true));
+	json_object_object_add(version, "window_placement_preferences", json_object_new_boolean(true));
+	json_object_object_add(version, "native_window_layouts", json_object_new_boolean(true));
+	json_object_object_add(version, "native_show_desktop", json_object_new_boolean(true));
+ json_object_object_add(version, "native_window_actions", json_object_new_boolean(true));
+ json_object_object_add(version, "compositor_effects", json_object_new_boolean(true));
+ json_object_object_add(version, "sway_original_version", json_object_new_string(SWAY_ORIGINAL_VERSION));
 	json_object_object_add(version, "variant", json_object_new_string("sway"));
 	json_object_object_add(version, "major", json_object_new_int(major));
 	json_object_object_add(version, "minor", json_object_new_int(minor));
@@ -822,6 +828,18 @@ static void ipc_json_describe_container(struct sway_container *c, json_object *o
 	// sway doesn't track if window was resized in scratchpad, so we can't use "changed"
 	json_object_object_add(object, "scratchpad_state",
 			json_object_new_string(!c->scratchpad ? "none" : "fresh"));
+	json_object *lumen_state = json_object_new_object();
+	json_object_object_add(lumen_state, "minimised",
+		json_object_new_boolean(c->lumen_minimized != NULL));
+	json_object_object_add(lumen_state, "filled",
+		json_object_new_boolean(c->lumen_filled != NULL));
+	json_object_object_add(lumen_state, "hidden", json_object_new_boolean(c->lumen_app_hidden));
+	json_object_object_add(lumen_state, "desktop_hidden", json_object_new_boolean(c->lumen_desktop_hidden != NULL));
+	struct sway_lumen_placement *saved = c->lumen_hidden ? c->lumen_hidden : c->lumen_minimized;
+	json_object_object_add(lumen_state, "restore_workspace", saved ? json_object_new_string(saved->workspace) : NULL);
+	json_object_object_add(lumen_state, "version", json_object_new_int(1));
+	json_object_object_add(object, "lumen_state", lumen_state);
+
 
 	struct sway_node *parent = node_get_parent(&c->node);
 	struct wlr_box parent_box = {0, 0, 0, 0};
