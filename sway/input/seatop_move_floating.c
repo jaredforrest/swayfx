@@ -24,6 +24,7 @@ struct seatop_move_floating_event {
  struct sway_container *con;
  struct sway_seat *seat;
  double dx, dy;
+ double initial_x,initial_y;
  struct sway_lumen_placement *restore;
  struct wl_event_source *timer;
  struct wlr_scene_rect *preview;
@@ -160,7 +161,10 @@ static void finalize_move(struct sway_seat *seat) {
   else container_lumen_tile(e->con,(target-3)%2,(target-3)/2,2,2);
   drag_event(e,"commit");
  } else container_floating_move_to(e->con,e->con->pending.x,e->con->pending.y);
- transaction_commit_dirty();seatop_begin_default(seat);
+ transaction_commit_dirty();
+ if(e->con->pending.x!=e->initial_x || e->con->pending.y!=e->initial_y)
+  ipc_event_window(e->con,"lumen_geometry");
+ seatop_begin_default(seat);
 }
 
 static void handle_button(struct sway_seat *seat,uint32_t time_msec,
@@ -214,7 +218,7 @@ void seatop_begin_move_floating(struct sway_seat *seat,struct sway_container *co
  struct seatop_move_floating_event *e=calloc(1,sizeof(*e));
  if (!e) return;
  drag_animation(con,true);
- e->con=con;e->seat=seat;e->restore=container_lumen_snapshot(con);
+ e->con=con;e->initial_x=con->pending.x;e->initial_y=con->pending.y;e->seat=seat;e->restore=container_lumen_snapshot(con);
  e->dx=cursor->cursor->x-con->pending.x;e->dy=cursor->cursor->y-con->pending.y;
  e->timer=wl_event_loop_add_timer(server.wl_event_loop,drag_timer,e);
  if (!e->timer) {container_lumen_placement_free(e->restore);free(e);return;}
