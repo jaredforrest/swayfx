@@ -17,6 +17,7 @@
 #include "json_object.h"
 #include "log.h"
 #include "sway/config.h"
+#include "sway/commands.h"
 #include "sway/ipc-json.h"
 #include "sway/scene_descriptor.h"
 #include "sway/server.h"
@@ -241,6 +242,7 @@ json_object *ipc_json_get_version(void) {
  json_object_object_add(version, "native_window_group_selector", json_object_new_boolean(true));
  json_object_object_add(version, "native_window_group_membership", json_object_new_boolean(true));
 	json_object_object_add(version, "desktop_rehome", json_object_new_boolean(true));
+	json_object_object_add(version, "native_focus_guard", json_object_new_int(lumen_focus_guard_wire_ready() ? 2 : 0));
 	json_object_object_add(version, "native_window_relationships", json_object_new_boolean(true));
 
 	json_object_object_add(version, "native_file_drag_state", json_object_new_boolean(true));
