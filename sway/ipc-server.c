@@ -18,6 +18,7 @@
 #include "sway/config.h"
 #include "sway/desktop/transaction.h"
 #include "sway/ipc-json.h"
+#include "lumen_shortcut_layout.h"
 #include "sway/ipc-server.h"
 #include "sway/output.h"
 #include "sway/server.h"
@@ -800,10 +801,16 @@ void ipc_client_handle_command(struct ipc_client *client, uint32_t payload_lengt
 	case IPC_GET_SEATS:
 	{
 		json_object *seats = json_object_new_array();
+		struct lumen_shortcut_observation observation;
+		lumen_shortcut_observation_init(&observation);
 		struct sway_seat *seat = NULL;
 		wl_list_for_each(seat, &server.input->seats, link) {
-			json_object_array_add(seats, ipc_json_describe_seat(seat));
+			json_object *item = ipc_json_describe_seat(seat);
+			json_object_object_add(item, "lumen_shortcut_layout",
+				lumen_shortcut_layout(seat, &observation));
+			json_object_array_add(seats, item);
 		}
+		lumen_shortcut_observation_finish(&observation);
 		const char *json_string = json_object_to_json_string(seats);
 		ipc_send_reply(client, payload_type, json_string,
 			(uint32_t)strlen(json_string));
