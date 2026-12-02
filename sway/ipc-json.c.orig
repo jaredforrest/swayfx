@@ -8,6 +8,8 @@
 #include <wlr/types/wlr_content_type_v1.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
+#include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/types/wlr_xdg_dialog_v1.h>
 #include <xkbcommon/xkbcommon.h>
 #include "config.h"
 #include "json_object.h"
@@ -230,6 +232,7 @@ static const char *ipc_json_content_type_description(enum wp_content_type_v1_typ
 json_object *ipc_json_get_version(void) {
 	int major = 0, minor = 0, patch = 0;
 	json_object *version = json_object_new_object();
+	json_object_object_add(version, "native_window_relationships", json_object_new_boolean(true));
 
 	json_object_object_add(version, "native_file_drag_state", json_object_new_boolean(true));
 	json_object_object_add(version,"native_paired_layouts",json_object_new_boolean(true));
@@ -673,6 +676,23 @@ static void get_deco_rect(struct sway_container *c, struct wlr_box *deco_rect) {
 }
 
 static void ipc_json_describe_view(struct sway_container *c, json_object *object) {
+	// Protocol parenthood is not a document role or an authenticated app identity.
+	json_object *relationships = json_object_new_object();
+	json_object_object_add(relationships, "version", json_object_new_int(1));
+	struct sway_view *parent = NULL;
+	bool supported = c->view->type == SWAY_VIEW_XDG_SHELL;
+	if (supported && c->view->wlr_xdg_toplevel->parent) {
+		parent = view_from_wlr_xdg_surface(c->view->wlr_xdg_toplevel->parent->base);
+	}
+	json_object_object_add(relationships, "parent_supported", json_object_new_boolean(supported));
+	json_object_object_add(relationships, "parent",
+		parent && parent->container && parent->surface ?
+			json_object_new_int64(parent->container->node.id) : NULL);
+	struct wlr_xdg_dialog_v1 *dialog = supported ?
+		wlr_xdg_dialog_v1_try_from_wlr_xdg_toplevel(c->view->wlr_xdg_toplevel) : NULL;
+	json_object_object_add(relationships, "modal",
+		dialog ? json_object_new_boolean(dialog->modal) : NULL);
+	json_object_object_add(object, "lumen_relationships", relationships);
 	json_object_object_add(object, "pid", json_object_new_int(c->view->pid));
 
 	const char *app_id = view_get_app_id(c->view);
