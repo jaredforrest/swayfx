@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_groups.h"
 #include "sway/tree/lumen_pair.h"
 #include <stdlib.h>
 #include <strings.h>
@@ -1198,6 +1199,7 @@ void view_update_title(struct sway_view *view, bool force) {
 }
 
 bool view_is_visible(struct sway_view *view) {
+ if (!lumen_groups_visible(view->container)) return false;
 	if (view->container->node.destroying) {
 		return false;
 	}

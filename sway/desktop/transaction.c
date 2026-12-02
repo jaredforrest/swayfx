@@ -10,6 +10,7 @@
 #include "sway/scene_descriptor.h"
 #include "sway/desktop/idle_inhibit_v1.h"
 #include "sway/desktop/transaction.h"
+#include "sway/tree/lumen_groups.h"
 #include "sway/input/cursor.h"
 #include "sway/input/input-manager.h"
 #include "sway/output.h"
@@ -1143,7 +1144,9 @@ static void transaction_progress(void) {
 		return;
 	}
 	transaction_apply(server.queued_transaction);
+ lumen_groups_reconcile();
 	arrange_root(root);
+ lumen_groups_mask();
 	cursor_rebase_all();
 	transaction_destroy(server.queued_transaction);
 	start_animations();

@@ -70,6 +70,7 @@ struct sway_container_state {
 
 struct sway_lumen_placement {
  char *workspace;
+ char *output_name;
  uint64_t parent_id;
  int index;
  bool floating;
@@ -218,6 +219,7 @@ void container_lumen_tile(struct sway_container *con, int column, int row, int c
 void container_lumen_hide(struct sway_container *con);
 void container_lumen_unhide(struct sway_container *con);
 void container_lumen_placement_free(struct sway_lumen_placement *placement);
+bool container_lumen_rehome(struct sway_container *con, const char *source, const char *target, const char *output);
 void container_lumen_restore_snapshot(struct sway_container *con,struct sway_lumen_placement *placement,bool focus);
 
 void container_begin_destroy(struct sway_container *con);
