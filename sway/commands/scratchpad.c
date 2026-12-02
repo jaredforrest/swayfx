@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_groups.h"
 #include "log.h"
 #include "sway/commands.h"
 #include "sway/config.h"
@@ -134,6 +135,7 @@ struct cmd_results *cmd_scratchpad(int argc, char **argv) {
 }
 
 struct cmd_results *cmd_lumen_window(int argc, char **argv) {
+ if (argc > 0 && strcmp(argv[0], "groups") == 0) return lumen_groups_command(argc - 1, argv + 1);
  if (argc == 4 && strcmp(argv[0], "rehome") == 0) {
   struct sway_container *con = config->handler_context.container;
   if (!container_lumen_rehome(con, argv[1], argv[2], argv[3]))
