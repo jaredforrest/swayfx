@@ -246,6 +246,7 @@ json_object *ipc_json_get_version(void) {
  json_object_object_add(version, "native_window_group_selector", json_object_new_boolean(true));
  json_object_object_add(version, "native_window_group_membership", json_object_new_boolean(true));
 	json_object_object_add(version, "desktop_rehome", json_object_new_boolean(true));
+ json_object_object_add(version, "space_transfer_guard", json_object_new_int(lumen_space_transfer_wire_ready() && node_next_id()>0 && node_next_id()<=9007199254740991ULL ? 3 : 0));
 	json_object_object_add(version, "native_focus_guard", json_object_new_int(lumen_focus_guard_wire_ready() ? 2 : 0));
 	json_object_object_add(version, "native_window_relationships", json_object_new_boolean(true));
 
@@ -870,6 +871,8 @@ static void ipc_json_describe_container(struct sway_container *c, json_object *o
 	json_object_object_add(lumen_state, "zoomed", json_object_new_boolean(c->lumen_zoomed && c->lumen_filled));
 	json_object_object_add(lumen_state, "preferred_zoom", json_object_new_boolean(container_lumen_zoom_supported(c)));
  json_object_object_add(lumen_state, "group_hidden", json_object_new_boolean(!lumen_groups_visible(c)));
+ json_object_object_add(lumen_state, "group_member", json_object_new_boolean(c->lumen_group_id != 0));
+ json_object_object_add(lumen_state, "pair_owned", json_object_new_boolean(c->lumen_pair_dialog_owner != 0));
 	json_object_object_add(lumen_state, "minimised",
 		json_object_new_boolean(c->lumen_minimized != NULL));
 	json_object_object_add(lumen_state, "filled",
@@ -985,6 +988,9 @@ json_object *ipc_json_describe_node(struct sway_node *node) {
 	switch (node->type) {
 	case N_ROOT:
   json_object_object_add(object, "window_groups", lumen_groups_json());
+ json_object_object_add(object, "space_transfer_guard", json_object_new_int(lumen_space_transfer_wire_ready() && node_next_id()>0 && node_next_id()<=9007199254740991ULL ? 3 : 0));
+ char transfer_serial[32];snprintf(transfer_serial,sizeof(transfer_serial),"%zu",node_next_id());
+ json_object_object_add(object, "space_transfer_generation", json_object_new_string(transfer_serial));
   json_object_object_add(object, "display_spaces", lumen_display_spaces_json());
 		break;
 	case N_OUTPUT:

@@ -149,6 +149,7 @@ static const struct cmd_handler command_handlers[] = {
  { "lumen_focus_guard", cmd_lumen_focus_guard },
  { "lumen_pair", cmd_lumen_pair },
  { "lumen_projection", cmd_lumen_projection },
+ { "lumen_space_transfer", cmd_lumen_space_transfer },
  { "lumen_window", cmd_lumen_window },
 	{ "mark", cmd_mark },
 	{ "max_render_time", cmd_max_render_time },

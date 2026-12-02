@@ -4,6 +4,7 @@ sway_sources = files(
 	'commands.c',
 	'config.c',
 	'criteria.c',
+	'commands/lumen_space_transfer.c',
 	'decoration.c',
 	'ipc-json.c',
 	'ipc-server.c',
