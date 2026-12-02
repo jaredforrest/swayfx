@@ -362,6 +362,13 @@ static void handle_surface_commit(struct wl_listener *listener, void *data) {
 		arrange_layers(surface->output);
 		transaction_commit_dirty();
 	}
+	// A layer can become the drag target without another physical motion.
+	if (layer_surface->surface->current.committed & WLR_SURFACE_STATE_INPUT_REGION) {
+		struct sway_seat *seat;
+		wl_list_for_each(seat, &server.input->seats, link) {
+			if (seat->lumen_drag_active) cursor_rebase(seat->cursor);
+		}
+	}
 }
 
 static void handle_map(struct wl_listener *listener, void *data) {

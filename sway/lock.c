@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <wlr/types/wlr_data_device.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include "log.h"
@@ -284,6 +285,9 @@ static void handle_session_lock(struct wl_listener *listener, void *data) {
 
 	struct sway_seat *seat;
 	wl_list_for_each(seat, &server.input->seats, link) {
+		if (seat->wlr_seat->drag && seat->wlr_seat->drag->source) {
+			wlr_data_source_destroy(seat->wlr_seat->drag->source);
+		}
 		seat_unfocus_unless_client(seat, client);
 	}
 

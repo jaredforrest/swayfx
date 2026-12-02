@@ -233,6 +233,7 @@ json_object *ipc_json_get_version(void) {
 	sscanf(SWAY_VERSION, "%d.%d.%d", &major, &minor, &patch);
 
 	json_object_object_add(version, "human_readable", json_object_new_string(SWAY_VERSION));
+	json_object_object_add(version, "native_edge_tiling", json_object_new_boolean(true));
 	json_object_object_add(version, "native_hot_corners", json_object_new_boolean(true));
 	json_object_object_add(version, "native_window_controls", json_object_new_boolean(true));
 	json_object_object_add(version, "window_placement_preferences", json_object_new_boolean(true));
