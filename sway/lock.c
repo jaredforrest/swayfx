@@ -10,6 +10,22 @@
 #include "sway/output.h"
 #include "sway/server.h"
 #include "sway/lock.h"
+#include "sway/ipc-server.h"
+
+static uint64_t lock_state_revision;
+static void lock_state_changed(void) {
+ lock_state_revision++;
+ /* A wakeup is never an authority claim: consumers query the native facts. */
+ ipc_event_tick("lumen-session-lock");
+}
+json_object *session_lock_state_json(void) {
+ json_object *state=json_object_new_object();
+ json_object_object_add(state,"version",json_object_new_int(1));
+ json_object_object_add(state,"available",json_object_new_boolean(server.session_lock.manager!=NULL));
+ json_object_object_add(state,"locked",json_object_new_boolean(server.session_lock.lock!=NULL));
+ json_object_object_add(state,"revision",json_object_new_int64(lock_state_revision));
+ return state;
+}
 
 struct sway_session_lock_output {
 	struct wlr_scene_tree *tree;
@@ -201,6 +217,7 @@ static void sway_session_lock_destroy(struct sway_session_lock* lock) {
 
 	if (server.session_lock.lock == lock) {
 		server.session_lock.lock = NULL;
+		lock_state_changed();
 		cursor_hot_corners_lock_changed();
 	}
 
@@ -252,6 +269,7 @@ static void handle_abandon(struct wl_listener *listener, void *data) {
 	}
 
 	lock->abandoned = true;
+	lock_state_changed();
 	wl_list_remove(&lock->destroy.link);
 	wl_list_remove(&lock->unlock.link);
 	wl_list_remove(&lock->new_surface.link);
@@ -305,6 +323,7 @@ static void handle_session_lock(struct wl_listener *listener, void *data) {
 
 	wlr_session_lock_v1_send_locked(lock);
 	server.session_lock.lock = sway_lock;
+	lock_state_changed();
 	cursor_hot_corners_lock_changed();
 
 	// The lock screen covers everything, so check if any active inhibition got
@@ -322,6 +341,7 @@ static void handle_session_lock_destroy(struct wl_listener *listener, void *data
 	wl_list_remove(&server.session_lock.manager_destroy.link);
 
 	server.session_lock.manager = NULL;
+	lock_state_changed();
 }
 
 void sway_session_lock_add_output(struct sway_session_lock *lock,
