@@ -81,6 +81,8 @@ struct sway_lumen_placement {
 };
 
 struct sway_container {
+ uint64_t lumen_group_id;
+ uint64_t lumen_group_focus;
 	struct sway_node node;
 	struct sway_view *view;
 

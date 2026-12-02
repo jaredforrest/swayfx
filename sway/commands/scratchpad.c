@@ -1,4 +1,6 @@
 #include "sway/tree/lumen_groups.h"
+#include <errno.h>
+#include <stdlib.h>
 #include "log.h"
 #include "sway/commands.h"
 #include "sway/config.h"
@@ -135,6 +137,17 @@ struct cmd_results *cmd_scratchpad(int argc, char **argv) {
 }
 
 struct cmd_results *cmd_lumen_window(int argc, char **argv) {
+ if (argc == 3 && strcmp(argv[0], "preferred-size") == 0) {
+  char *endw, *endh;
+  errno = 0;
+  long width = strtol(argv[1], &endw, 10), height = strtol(argv[2], &endh, 10);
+  if (errno || !argv[1][0] || *endw || !argv[2][0] || *endh ||
+    width < 1 || height < 1 || width > 32768 || height > 32768 ||
+    !container_lumen_preferred_size(config->handler_context.container, width, height))
+   return cmd_results_new(CMD_INVALID, "Invalid preferred client size");
+  transaction_commit_dirty();
+  return cmd_results_new(CMD_SUCCESS, NULL);
+ }
  if (argc > 0 && strcmp(argv[0], "groups") == 0) return lumen_groups_command(argc - 1, argv + 1);
  if (argc == 4 && strcmp(argv[0], "rehome") == 0) {
   struct sway_container *con = config->handler_context.container;
@@ -161,6 +174,9 @@ struct cmd_results *cmd_lumen_window(int argc, char **argv) {
  else if (strcmp(argv[0], "unhide") == 0) container_lumen_unhide(con);
  else if (strcmp(argv[0], "minimize") == 0) container_lumen_minimize(con);
  else if (strcmp(argv[0], "fill") == 0) container_lumen_fill(con);
+ else if (strcmp(argv[0], "zoom") == 0) {
+  if (!container_lumen_zoom(con)) return cmd_results_new(CMD_INVALID, "Preferred size is unavailable for this window");
+ }
  else if (strcmp(argv[0], "restore") == 0) container_lumen_restore(con);
  else if (strcmp(argv[0], "left") == 0) container_lumen_tile(con, 0, 0, 2, 1);
  else if (strcmp(argv[0], "right") == 0) container_lumen_tile(con, 1, 0, 2, 1);
