@@ -566,6 +566,7 @@ struct sway_config {
 	enum focus_wrapping_mode focus_wrapping;
 	bool active;
 	bool failed;
+	bool lumen_config_read_failed;
 	bool reloading;
 	bool reading;
 	bool validating;
