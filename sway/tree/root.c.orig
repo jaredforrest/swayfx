@@ -119,8 +119,37 @@ static void set_container_transform(struct sway_workspace *ws,
 
 
 void container_lumen_placement_free(struct sway_lumen_placement *p) {
- if (p) { free(p->workspace); free(p); }
+ if (p) { free(p->workspace); free(p->output_name); free(p); }
 }
+
+bool container_lumen_rehome(struct sway_container *con, const char *source, const char *target, const char *output) {
+ if (!con || !con->view || !output_by_name_or_id(output)) return false;
+ struct sway_lumen_placement *all[] = {con->lumen_minimized, con->lumen_filled, con->lumen_hidden, con->lumen_desktop_hidden};
+ struct sway_lumen_placement *placements[4] = {0};
+ char *names[4] = {0}, *outputs[4] = {0};
+ int count = 0;
+ for (int i = 0; i < 4; i++) {
+  if (!all[i] || strcmp(all[i]->workspace, source) != 0) continue;
+  bool duplicate = false;
+  for (int j = 0; j < count; j++) if (placements[j] == all[i]) duplicate = true;
+  if (duplicate) continue;
+  placements[count] = all[i];
+  names[count] = strdup(target); outputs[count] = strdup(output);
+  if (!names[count] || !outputs[count]) {
+   for (int j = 0; j <= count; j++) {free(names[j]); free(outputs[j]);}
+   return false;
+  }
+  count++;
+ }
+ for (int i = 0; i < count; i++) {
+  free(placements[i]->workspace); free(placements[i]->output_name);
+  placements[i]->workspace = names[i]; placements[i]->output_name = outputs[i];
+  placements[i]->parent_id = 0; placements[i]->index = 0;
+ }
+ node_set_dirty(&con->node);
+ return true;
+}
+
 
 bool container_lumen_action_enabled(struct sway_container *con, int action) {
  if (!con || con->node.destroying || !con->view || !con->view->surface) return false;
@@ -144,6 +173,8 @@ static struct sway_lumen_placement *lumen_save(struct sway_container *con) {
  if (!p) return NULL;
  p->workspace = strdup(con->pending.workspace->name);
  if (!p->workspace) { free(p); return NULL; }
+ p->output_name = strdup(con->pending.workspace->output->wlr_output->name);
+ if (!p->output_name) { free(p->workspace); free(p); return NULL; }
  p->parent_id = con->pending.parent ? con->pending.parent->node.id : 0;
  p->index = list_find(container_get_siblings(con), con);
  p->floating = container_is_floating(con);
@@ -164,7 +195,8 @@ static void lumen_restore(struct sway_container *con, struct sway_lumen_placemen
  if (!ws) {
   struct sway_workspace *focused = seat_get_focused_workspace(input_manager_current_seat());
   if (!focused) return;
-  ws = workspace_create(focused->output, p->workspace);
+  struct sway_output *output = p->output_name ? output_by_name_or_id(p->output_name) : NULL;
+  ws = workspace_create(output ? output : focused->output, p->workspace);
  }
  if (ws->width <= 0 || ws->height <= 0) arrange_workspace(ws);
  struct sway_container *parent = p->parent_id ? root_find_container(lumen_parent_matches, &p->parent_id) : NULL;
