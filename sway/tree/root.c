@@ -410,6 +410,11 @@ void container_lumen_titlebar_action(struct sway_container *con) {
 
 void container_lumen_restore_snapshot(struct sway_container *con,struct sway_lumen_placement *placement,bool focus) { lumen_restore(con,placement,focus); }
 
+static void lumen_mark_restoring(struct sway_container *con) {
+ con->lumen_restoring = con->view && con->view->type == SWAY_VIEW_XDG_SHELL;
+ con->lumen_restore_serial_valid = false;
+}
+
 void container_lumen_restore(struct sway_container *con) {
  lumen_pair_prepare_action(con);
  if (!con || !con->lumen_filled) return;
@@ -418,6 +423,7 @@ void container_lumen_restore(struct sway_container *con) {
  con->lumen_zoomed = false;
  if (con->pending.fullscreen_mode != FULLSCREEN_NONE) container_fullscreen_disable(con);
  lumen_restore(con, p, true);
+ lumen_mark_restoring(con);
  container_lumen_placement_free(p);
 }
 
@@ -508,7 +514,7 @@ void container_lumen_fill(struct sway_container *con) {
  if (con->pending.fullscreen_mode != FULLSCREEN_NONE) { container_fullscreen_disable(con); return; }
  if (con->lumen_filled && !con->lumen_zoomed) {
   struct sway_lumen_placement *p = con->lumen_filled; con->lumen_filled = NULL;
-  lumen_restore(con, p, true); container_lumen_placement_free(p); return;
+  lumen_restore(con, p, true); lumen_mark_restoring(con); container_lumen_placement_free(p); return;
  }
  if (!con->lumen_filled) con->lumen_filled = lumen_save(con);
  if (!con->lumen_filled) return;

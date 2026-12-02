@@ -1193,19 +1193,35 @@ static void transaction_commit(struct sway_transaction *transaction) {
 		struct sway_node *node = instruction->node;
 		bool hidden = node_is_view(node) && !node->destroying &&
 			!view_is_visible(node->sway_container->view);
-		if (should_configure(node, instruction)) {
+        bool restoring = node_is_view(node) && !node->destroying &&
+            node->sway_container->lumen_restoring &&
+            (int)instruction->container_state.content_width == (int)node->sway_container->pending.content_width &&
+            (int)instruction->container_state.content_height == (int)node->sway_container->pending.content_height;
+        bool restore_differs = restoring &&
+            (node->sway_container->view->geometry.width != (int)instruction->container_state.content_width ||
+             node->sway_container->view->geometry.height != (int)instruction->container_state.content_height);
+        if (should_configure(node, instruction) || restore_differs) {
 			instruction->serial = view_configure(node->sway_container->view,
 					instruction->container_state.content_x,
 					instruction->container_state.content_y,
 					instruction->container_state.content_width,
 					instruction->container_state.content_height);
+            if (restoring) {
+                node->sway_container->lumen_restore_serial = instruction->serial;
+                node->sway_container->lumen_restore_serial_valid = true;
+                node->sway_container->lumen_restore_width = (int)instruction->container_state.content_width;
+                node->sway_container->lumen_restore_height = (int)instruction->container_state.content_height;
+            }
 			if (!hidden) {
 				instruction->waiting = true;
 				++transaction->num_waiting;
 			}
 
 			view_send_frame_done(node->sway_container->view);
-		}
+        } else if (restoring) {
+            node->sway_container->lumen_restoring = false;
+            node->sway_container->lumen_restore_serial_valid = false;
+        }
 		if (!hidden && node_is_view(node) &&
 				!node->sway_container->view->saved_surface_tree) {
 			view_save_buffer(node->sway_container->view);
@@ -1280,6 +1296,17 @@ static void set_instruction_ready(
 
 bool transaction_notify_view_ready_by_serial(struct sway_view *view,
 		uint32_t serial) {
+    struct sway_container *con = view->container;
+    if (con->lumen_restoring && con->lumen_restore_serial_valid &&
+            (con->lumen_restore_width != (int)con->pending.content_width ||
+             con->lumen_restore_height != (int)con->pending.content_height))
+        con->lumen_restore_serial_valid = false;
+    // Wayland serials wrap; a later acknowledgement covers earlier configures.
+    if (con->lumen_restoring && con->lumen_restore_serial_valid &&
+            (int32_t)(serial - con->lumen_restore_serial) >= 0) {
+        con->lumen_restoring = false;
+        con->lumen_restore_serial_valid = false;
+    }
 	struct sway_transaction_instruction *instruction =
 		view->container->node.instruction;
 	if (instruction != NULL && instruction->serial == serial) {
