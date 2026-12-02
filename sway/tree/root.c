@@ -15,6 +15,7 @@
 #include "sway/tree/root.h"
 #include "sway/tree/workspace.h"
 #include "sway/tree/view.h"
+#include "sway/tree/lumen_pair.h"
 #include "list.h"
 #include "log.h"
 #include "util.h"
@@ -124,6 +125,7 @@ void container_lumen_placement_free(struct sway_lumen_placement *p) {
 bool container_lumen_action_enabled(struct sway_container *con, int action) {
  if (!con || con->node.destroying || !con->view || !con->view->surface) return false;
  if (action == 0) return true;
+ if(action==1 && (con->lumen_pair || con->lumen_pair_restore))return false;
  if (action == 2) {
   double minw,maxw,minh,maxh;view_get_constraints(con->view,&minw,&maxw,&minh,&maxh);
   if (minw==maxw || minh==maxh) return false;
@@ -221,7 +223,7 @@ static uint64_t lumen_desktop_focus;
 
 static void lumen_desktop_collect(struct sway_container *con, void *data) {
  list_t *targets = data;
- if (!con->view || con->node.destroying) return;
+ if ((!con->view && !con->lumen_pair) || con->node.destroying || (con->view && con->lumen_pair)) return;
  if (lumen_desktop_revealed) {
   if (con->lumen_desktop_hidden) list_add(targets, con);
  } else if (!con->scratchpad && con->pending.workspace && workspace_is_visible(con->pending.workspace)) {
@@ -252,7 +254,8 @@ void container_lumen_show_desktop(int mode) {
   } else {
    struct sway_lumen_placement *saved = con->lumen_desktop_hidden;
    con->lumen_desktop_hidden = NULL;
-   lumen_restore(con, saved, false);
+   if(con->lumen_pair || con->lumen_pair_restore)lumen_pair_restore_revealed(con,saved);
+   else lumen_restore(con, saved, false);
    container_lumen_placement_free(saved);
   }
   node_set_dirty(&con->node);
@@ -267,6 +270,7 @@ void container_lumen_show_desktop(int mode) {
 }
 
 void container_lumen_hide(struct sway_container *con) {
+ lumen_pair_prepare_action(con);
  if (!container_lumen_action_enabled(con, 0) || con->lumen_app_hidden) return;
  if (con->lumen_desktop_hidden) {
   con->lumen_hidden = con->lumen_desktop_hidden;
@@ -369,7 +373,10 @@ void container_lumen_titlebar_action(struct sway_container *con) {
  else if (lumen_titlebar_action == 2) container_lumen_minimize(con);
 }
 
+void container_lumen_restore_snapshot(struct sway_container *con,struct sway_lumen_placement *placement,bool focus) { lumen_restore(con,placement,focus); }
+
 void container_lumen_restore(struct sway_container *con) {
+ lumen_pair_prepare_action(con);
  if (!con || !con->lumen_filled) return;
  struct sway_lumen_placement *p = con->lumen_filled;
  con->lumen_filled = NULL;
@@ -379,6 +386,7 @@ void container_lumen_restore(struct sway_container *con) {
 }
 
 void container_lumen_tile(struct sway_container *con, int column, int row, int columns, int rows) {
+ lumen_pair_prepare_action(con);
  if (!container_lumen_action_enabled(con, 2) || !con->pending.workspace || con->scratchpad) return;
  if (columns < 1 || rows < 1 || column < 0 || row < 0 || column >= columns || row >= rows) return;
  struct sway_workspace *ws = con->pending.workspace;
@@ -397,6 +405,7 @@ void container_lumen_tile(struct sway_container *con, int column, int row, int c
 }
 
 void container_lumen_fill(struct sway_container *con) {
+ lumen_pair_prepare_action(con);
  if (!container_lumen_action_enabled(con, 2)) return;
  if (con->pending.fullscreen_mode != FULLSCREEN_NONE) { container_fullscreen_disable(con); return; }
  if (con->lumen_filled) {
@@ -477,7 +486,7 @@ void root_scratchpad_remove_container(struct sway_container *con) {
 }
 
 void root_scratchpad_show(struct sway_container *con) {
- if (con->lumen_desktop_hidden) {
+ if (lumen_pair_revealed(con)) {
   container_lumen_show_desktop(0);
   seat_set_focus(input_manager_current_seat(), &con->node);
   return;

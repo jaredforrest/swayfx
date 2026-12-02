@@ -1,3 +1,4 @@
+#include "sway/tree/lumen_pair.h"
 #include <stdlib.h>
 #include <strings.h>
 #include <wayland-server-core.h>
@@ -704,6 +705,8 @@ static bool should_focus(struct sway_view *view) {
 		return true;
 	}
 
+	if(map_ws && map_ws->fullscreen && config->popup_during_fullscreen==POPUP_SMART && lumen_pair_transient(view,map_ws->fullscreen)) return true;
+
 	// View opened "under" fullscreen view should not be given focus.
 	if (root->fullscreen_global || !map_ws || map_ws->fullscreen) {
 		return false;
@@ -865,6 +868,7 @@ void view_map(struct sway_view *view, struct wlr_surface *wlr_surface,
 		ws = select_workspace(view);
 	}
 
+	ws = lumen_pair_map_workspace(view,ws);
 	if (ws && ws->output) {
 		// Once the output is determined, we can notify the client early about
 		// scale to reduce startup jitter.
@@ -898,6 +902,7 @@ void view_map(struct sway_view *view, struct wlr_surface *wlr_surface,
 		}
 	}
 
+	if (ws && ws->fullscreen && ws->fullscreen->lumen_pair) target_sibling = NULL;
 	struct wlr_ext_foreign_toplevel_handle_v1_state foreign_toplevel_state = {
 		.app_id = view_get_app_id(view),
 		.title = view_get_title(view),
@@ -938,7 +943,8 @@ void view_map(struct sway_view *view, struct wlr_surface *wlr_surface,
 		view_update_csd_from_client(view, decoration);
 	}
 
-	if (view->impl->wants_floating && view->impl->wants_floating(view)) {
+	if ((ws && ws->fullscreen && lumen_pair_transient(view,ws->fullscreen)) ||
+			(view->impl->wants_floating && view->impl->wants_floating(view))) {
 		view->container->pending.border = config->floating_border;
 		view->container->pending.border_thickness = config->floating_border_thickness;
 		container_set_floating(view->container, true);
