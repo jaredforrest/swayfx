@@ -206,6 +206,10 @@ void container_lumen_restore(struct sway_container *con);
 void container_lumen_show_desktop(int mode);
 bool container_lumen_configure(const char *setting, const char *value);
 void container_lumen_titlebar_action(struct sway_container *con);
+bool container_lumen_drag_setting(const char *name);
+struct sway_lumen_placement *container_lumen_snapshot(struct sway_container *con);
+void container_lumen_tile_box(struct sway_workspace *ws, int column, int row,
+ int columns, int rows, struct wlr_box *box);
 void container_lumen_tile(struct sway_container *con, int column, int row, int columns, int rows);
 void container_lumen_hide(struct sway_container *con);
 void container_lumen_unhide(struct sway_container *con);
