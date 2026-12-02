@@ -369,6 +369,9 @@ static void handle_surface_commit(struct wl_listener *listener, void *data) {
 			if (seat->lumen_drag_active) cursor_rebase(seat->cursor);
 		}
 	}
+	// Mapping an overlay changes the pointer target even without motion.
+	// Rebase after its scene is mapped, before a stationary button press.
+	cursor_rebase_all();
 }
 
 static void handle_map(struct wl_listener *listener, void *data) {
