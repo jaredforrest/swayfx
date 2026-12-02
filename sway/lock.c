@@ -200,6 +200,7 @@ static void sway_session_lock_destroy(struct sway_session_lock* lock) {
 
 	if (server.session_lock.lock == lock) {
 		server.session_lock.lock = NULL;
+		cursor_hot_corners_lock_changed();
 	}
 
 	if (!lock->abandoned) {
@@ -300,6 +301,7 @@ static void handle_session_lock(struct wl_listener *listener, void *data) {
 
 	wlr_session_lock_v1_send_locked(lock);
 	server.session_lock.lock = sway_lock;
+	cursor_hot_corners_lock_changed();
 
 	// The lock screen covers everything, so check if any active inhibition got
 	// deactivated due to lost visibility.
