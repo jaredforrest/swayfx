@@ -249,6 +249,7 @@ json_object *ipc_json_get_version(void) {
 	json_object_object_add(version, "human_readable", json_object_new_string(SWAY_VERSION));
 	json_object_object_add(version, "native_edge_tiling", json_object_new_boolean(true));
 	json_object_object_add(version, "native_hot_corners", json_object_new_boolean(true));
+	json_object_object_add(version, "native_preferred_zoom", json_object_new_boolean(true));
 	json_object_object_add(version, "native_window_controls", json_object_new_boolean(true));
 	json_object_object_add(version, "window_placement_preferences", json_object_new_boolean(true));
 	json_object_object_add(version, "native_window_layouts", json_object_new_boolean(true));
@@ -858,6 +859,8 @@ static void ipc_json_describe_container(struct sway_container *c, json_object *o
 			json_object_new_string(!c->scratchpad ? "none" : "fresh"));
 	json_object_object_add(object,"lumen_pair",lumen_pair_json(c));
 	json_object *lumen_state = json_object_new_object();
+	json_object_object_add(lumen_state, "zoomed", json_object_new_boolean(c->lumen_zoomed && c->lumen_filled));
+	json_object_object_add(lumen_state, "preferred_zoom", json_object_new_boolean(container_lumen_zoom_supported(c)));
  json_object_object_add(lumen_state, "group_hidden", json_object_new_boolean(!lumen_groups_visible(c)));
 	json_object_object_add(lumen_state, "minimised",
 		json_object_new_boolean(c->lumen_minimized != NULL));
