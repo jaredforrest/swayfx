@@ -134,6 +134,13 @@ struct cmd_results *cmd_scratchpad(int argc, char **argv) {
 }
 
 struct cmd_results *cmd_lumen_window(int argc, char **argv) {
+ if (argc == 4 && strcmp(argv[0], "rehome") == 0) {
+  struct sway_container *con = config->handler_context.container;
+  if (!container_lumen_rehome(con, argv[1], argv[2], argv[3]))
+   return cmd_results_new(CMD_INVALID, "Cannot rehome saved window placements");
+  transaction_commit_dirty();
+  return cmd_results_new(CMD_SUCCESS, NULL);
+ }
  if (argc == 2) {
   if (container_lumen_configure(argv[0], argv[1])) return cmd_results_new(CMD_SUCCESS, NULL);
   return cmd_results_new(CMD_INVALID, "Invalid layout configuration");
