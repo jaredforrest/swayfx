@@ -6,8 +6,9 @@
 #include "sway/tree/workspace.h"
 #include "log.h"
 
+static size_t next_id = 1;
+size_t node_next_id(void) { return next_id; }
 void node_init(struct sway_node *node, enum sway_node_type type, void *thing) {
-	static size_t next_id = 1;
 	node->id = next_id++;
 	node->type = type;
 	node->sway_root = thing;
