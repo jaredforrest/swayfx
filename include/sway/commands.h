@@ -191,6 +191,8 @@ sway_cmd cmd_rename;
 sway_cmd cmd_resize;
 sway_cmd cmd_scratchpad;
 sway_cmd cmd_lumen_window;
+sway_cmd cmd_lumen_focus_guard;
+bool lumen_focus_guard_wire_ready(void);
 sway_cmd cmd_scratchpad_minimize;
 sway_cmd cmd_seamless_mouse;
 sway_cmd cmd_set;
