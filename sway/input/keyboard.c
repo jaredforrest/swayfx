@@ -451,6 +451,14 @@ static void handle_key_event(struct sway_keyboard *keyboard,
 	// Identify new keycode, raw keysym(s), and translated keysym(s)
 	struct key_info keyinfo;
 	update_keyboard_state(keyboard, event->keycode, event->state, &keyinfo);
+ if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+  for (size_t i=0;i<keyinfo.translated_keysyms_len;++i) {
+   if (keyinfo.translated_keysyms[i]==XKB_KEY_Escape && seatop_lumen_cancel_drag(seat)) {
+    free(device_identifier);return;
+   }
+  }
+ }
+
 
 	bool handled = false;
 	// Identify active release binding

@@ -345,6 +345,7 @@ void seatop_rebase(struct sway_seat *seat, uint32_t time_msec);
  * End a seatop (ie. free any seatop specific resources).
  */
 void seatop_end(struct sway_seat *seat);
+bool seatop_lumen_cancel_drag(struct sway_seat *seat);
 
 /**
  * Instructs the seatop implementation to drop any references to the given
