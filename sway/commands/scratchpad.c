@@ -1,5 +1,6 @@
 #include "sway/tree/lumen_display_spaces.h"
 #include "sway/tree/lumen_groups.h"
+#include "sway/tree/lumen_projection.h"
 #include <errno.h>
 #include <stdlib.h>
 #include "log.h"
@@ -184,6 +185,8 @@ struct cmd_results *cmd_lumen_window(int argc, char **argv) {
    (placement && !fullscreen_exit && !container_lumen_action_enabled(con, 2))) {
   return cmd_results_new(CMD_INVALID, "Window action is unavailable");
  }
+ if (!strcmp(argv[0], "fullscreen") && !fullscreen_exit && !lumen_projection_prepare_fullscreen(con))
+  return cmd_results_new(CMD_INVALID, "Focus projected window before fullscreen");
  if (strcmp(argv[0], "close") == 0) view_close(con->view);
  else if (strcmp(argv[0], "hide") == 0) container_lumen_hide(con);
  else if (strcmp(argv[0], "unhide") == 0) container_lumen_unhide(con);

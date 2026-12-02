@@ -1,4 +1,5 @@
 #include "sway/tree/lumen_groups.h"
+#include "sway/tree/lumen_projection.h"
 #include "sway/tree/lumen_pair.h"
 #include <stdlib.h>
 #include <strings.h>
@@ -751,7 +752,7 @@ static struct sway_workspace *select_workspace(struct sway_view *view) {
 	if (node && node->type == N_WORKSPACE) {
 		return node->sway_workspace;
 	} else if (node && node->type == N_CONTAINER) {
-		return node->sway_container->pending.workspace;
+		return lumen_projection_workspace(node->sway_container);
 	}
 
 	// When there's no outputs connected, the above should match a workspace on
@@ -841,7 +842,10 @@ static void handle_foreign_fullscreen_request(
 		}
 	}
 
-	if (event->fullscreen && event->output && event->output->data) {
+ if (event->fullscreen && container->lumen_projection_enabled &&
+     ((event->output && (!container->pending.workspace || !container->pending.workspace->output ||
+       event->output->data != container->pending.workspace->output)) || !lumen_projection_prepare_fullscreen(container))) return;
+	if (event->fullscreen && !container->lumen_projection_enabled && event->output && event->output->data) {
 		struct sway_output *output = event->output->data;
 		struct sway_workspace *ws = output_get_active_workspace(output);
 		if (ws && !container_is_scratchpad_hidden(view->container)) {
@@ -942,6 +946,7 @@ void view_map(struct sway_view *view, struct wlr_surface *wlr_surface,
 	}
 
 	ws = lumen_pair_map_workspace(view,ws);
+	ws = lumen_projection_map_workspace(view, ws);
 	if (ws && ws->output) {
 		// Once the output is determined, we can notify the client early about
 		// scale to reduce startup jitter.
@@ -1290,7 +1295,7 @@ bool view_is_visible(struct sway_view *view) {
 		}
 	}
 
-	if (!container_is_sticky_or_child(view->container) && workspace &&
+	if (!lumen_projection_presented(view->container) && !container_is_sticky_or_child(view->container) && workspace &&
 			!workspace_is_visible(workspace)) {
 		return false;
 	}

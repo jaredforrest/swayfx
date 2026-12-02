@@ -4,6 +4,7 @@
 #include "sway/config.h"
 #include "sway/tree/arrange.h"
 #include "sway/tree/container.h"
+#include "sway/tree/lumen_projection.h"
 #include "sway/tree/view.h"
 #include "sway/tree/workspace.h"
 #include "util.h"
@@ -51,6 +52,7 @@ struct cmd_results *cmd_fullscreen(int argc, char **argv) {
 		mode = global ? FULLSCREEN_GLOBAL : FULLSCREEN_WORKSPACE;
 	}
 
+ if (mode != FULLSCREEN_NONE && !lumen_projection_prepare_fullscreen(container)) return cmd_results_new(CMD_INVALID, "Focus projected window before fullscreen");
 	container_set_fullscreen(container, mode);
 	arrange_root();
 

@@ -21,6 +21,7 @@
 #include "sway/tree/view.h"
 #include "sway/tree/workspace.h"
 #include "sway/tree/lumen_display_spaces.h"
+#include "sway/tree/lumen_projection.h"
 #include "list.h"
 #include "util.h"
 
@@ -733,7 +734,7 @@ struct sway_workspace *workspace_auto_back_and_forth(
 	if (focus && focus->type == N_WORKSPACE) {
 		active_ws = focus->sway_workspace;
 	} else if (focus && focus->type == N_CONTAINER) {
-		active_ws = focus->sway_container->pending.workspace;
+		active_ws = lumen_projection_workspace(focus->sway_container);
 	}
 
 	if (config->auto_back_and_forth && active_ws && active_ws == workspace &&
@@ -755,6 +756,13 @@ bool workspace_switch(struct sway_workspace *workspace) {
 	struct sway_node *next = seat_get_focus_inactive(seat, &workspace->node);
 	if (next == NULL) {
 		next = &workspace->node;
+	}
+	/* An explicit desktop request must activate that desktop even when its
+	 * remembered view is already focused through another desktop's projection.
+	 * Generic application focus continues to use effective presentation. */
+	if (next->type == N_CONTAINER && lumen_projection_off_origin(next->sway_container) &&
+			output_get_active_workspace(workspace->output) != workspace) {
+		seat_set_focus(seat, &workspace->node);
 	}
 	seat_set_focus(seat, next);
 	arrange_workspace(workspace);

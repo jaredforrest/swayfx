@@ -1,4 +1,5 @@
 #include "sway/tree/lumen_pair.h"
+#include "sway/tree/lumen_projection.h"
 #include <assert.h>
 #include <drm_fourcc.h>
 #include <stdint.h>
@@ -1591,6 +1592,7 @@ void container_add_child(struct sway_container *parent,
 }
 
 void container_detach(struct sway_container *child) {
+ lumen_projection_origin_changed(child);
  lumen_pair_detach(child);
 	if (child->pending.fullscreen_mode == FULLSCREEN_WORKSPACE) {
 		child->pending.workspace->fullscreen = NULL;
@@ -1779,6 +1781,7 @@ void container_add_mark(struct sway_container *con, char *mark) {
 }
 
 void container_raise_floating(struct sway_container *con) {
+ if (lumen_projection_presented(con)) { lumen_projection_raise(con); return; }
 	// Bring container to front by putting it at the end of the floating list.
 	struct sway_container *floater = container_toplevel_ancestor(con);
 	if (container_is_floating(floater) && floater->pending.workspace) {

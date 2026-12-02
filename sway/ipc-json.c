@@ -1,5 +1,6 @@
 #include "sway/tree/lumen_display_spaces.h"
 #include "sway/tree/lumen_groups.h"
+#include "sway/tree/lumen_projection.h"
 #include "sway/tree/lumen_pair.h"
 #include <ctype.h>
 #include <float.h>
@@ -236,6 +237,9 @@ static const char *ipc_json_content_type_description(enum wp_content_type_v1_typ
 json_object *ipc_json_get_version(void) {
 	int major = 0, minor = 0, patch = 0;
 	json_object *version = json_object_new_object();
+ json_object *projection_capabilities = json_object_new_object();
+ json_object_object_add(projection_capabilities, "all_desktops_projection", json_object_new_int(1));
+ json_object_object_add(version, "lumen_capabilities", projection_capabilities);
 	json_object_object_add(version, "owned_geometry_events", json_object_new_boolean(true));
  json_object_object_add(version, "native_window_groups", json_object_new_boolean(true));
  json_object_object_add(version, "native_window_group_presentation", json_object_new_boolean(true));
@@ -882,6 +886,7 @@ static void ipc_json_describe_container(struct sway_container *c, json_object *o
 	json_object_object_add(lumen_state, "restore_workspaces", saved_workspaces);
 	json_object_object_add(lumen_state, "version", json_object_new_int(1));
 	json_object_object_add(object, "lumen_state", lumen_state);
+ if (c->view) json_object_object_add(object, "lumen_all_desktops", lumen_projection_json(c));
 
 
 	struct sway_node *parent = node_get_parent(&c->node);
