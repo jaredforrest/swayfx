@@ -9,6 +9,10 @@
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/types/wlr_xdg_dialog_v1.h>
+#include <wlr/config.h>
+#if WLR_HAS_XWAYLAND
+#include <wlr/xwayland.h>
+#endif
 #include "sway/commands.h"
 #include "sway/config.h"
 #include "sway/criteria.h"
@@ -53,7 +57,7 @@ static void collect_dialogs(struct sway_container *con,void *data) {
  if(con==search->owner || !con->view || con->node.destroying)return;
  if(con->lumen_pair_dialog_owner==search->owner->node.id){
   if(search->dialogs)list_add(search->dialogs,con);
- } else if(search->owner->view && view_is_transient_for(con->view,search->owner->view))search->any=true;
+ } else if(search->owner->view && lumen_view_transient_for(con->view,search->owner->view))search->any=true;
 }
 static bool owns_untagged_dialog(struct sway_container *con) {
  struct dialog_search search={.owner=con};root_for_each_container(collect_dialogs,&search);return search.any;
@@ -75,7 +79,13 @@ static void follow_dialogs(struct sway_container *owner,struct sway_workspace *t
 void lumen_pair_follow_dialogs(struct sway_container *con) {follow_dialogs(con,con->pending.workspace,false);}
 static bool primary_candidate(struct sway_container *con) {
  if(con->lumen_pair_dialog_owner)return false;
- if(con->view->type!=SWAY_VIEW_XDG_SHELL)return true;
+#if WLR_HAS_XWAYLAND
+ if(con->view->type==SWAY_VIEW_XWAYLAND){
+  struct wlr_xwayland_surface *surface=con->view->wlr_xwayland_surface;
+  return surface && !surface->override_redirect && !surface->parent && !surface->modal;
+ }
+#endif
+ if(con->view->type!=SWAY_VIEW_XDG_SHELL)return false;
  struct wlr_xdg_toplevel *top=con->view->wlr_xdg_toplevel;
  if(!top)return false;
  struct wlr_xdg_dialog_v1 *dialog=wlr_xdg_dialog_v1_try_from_wlr_xdg_toplevel(top);
@@ -202,12 +212,10 @@ static void refresh_dialog_owner(struct sway_container *con) {
  if(!con->lumen_pair_dialog_owner || !con->view || moving_dialogs)return;
  struct sway_container *old=find(con->lumen_pair_dialog_owner);
  if(!old || !old->view){con->lumen_pair_dialog_owner=0;return;}
- if(old->node.destroying || view_is_transient_for(con->view,old->view))return;
+ if(old->node.destroying || lumen_view_transient_for(con->view,old->view))return;
  struct sway_container *owner=NULL;
- if(con->view->type==SWAY_VIEW_XDG_SHELL && con->view->wlr_xdg_toplevel && con->view->wlr_xdg_toplevel->parent){
-  struct sway_view *view=view_from_wlr_surface(con->view->wlr_xdg_toplevel->parent->base->surface);
-  if(view)owner=view->container;
- }
+ struct sway_view *parent_view=NULL;int modal=-1;
+ if(lumen_view_relationship(con->view,&parent_view,&modal) && parent_view)owner=parent_view->container;
  struct sway_workspace *target=owner?owner->pending.workspace:old->pending.workspace;
  struct sway_lumen_placement *saved=old->lumen_pair_restore;
  if(old->lumen_pair && old->lumen_pair->parent!=old){
@@ -245,10 +253,10 @@ void lumen_pair_arrange(struct sway_container *con) {
     con->pending.children->items[1]!=pair->members[1].con || !pair_ratio(pair,pair->ratio)) exit_all(pair);
 }
 bool lumen_pair_transient(struct sway_view *view,struct sway_container *parent) {
- if(view && parent && parent->lumen_pair_restore && parent->view)return view_is_transient_for(view,parent->view);
+ if(view && parent && parent->lumen_pair_restore && parent->view)return lumen_view_transient_for(view,parent->view);
  struct sway_lumen_pair *pair=parent?parent->lumen_pair:NULL;
  if(!view || !pair || pair->parent!=parent)return false;
- return view_is_transient_for(view,pair->members[0].con->view) || view_is_transient_for(view,pair->members[1].con->view);
+ return lumen_view_transient_for(view,pair->members[0].con->view) || lumen_view_transient_for(view,pair->members[1].con->view);
 }
 struct sway_workspace *lumen_pair_map_workspace(struct sway_view *view,struct sway_workspace *space) {
  if(!space || !space->fullscreen)return space;
@@ -258,7 +266,7 @@ struct sway_workspace *lumen_pair_map_workspace(struct sway_view *view,struct sw
  if(!restore)return space;
  if(config->popup_during_fullscreen==POPUP_SMART && lumen_pair_transient(view,fullscreen)){
   struct sway_container *owner=fullscreen;
-  if(pair)owner=view_is_transient_for(view,pair->members[0].con->view)?pair->members[0].con:pair->members[1].con;
+  if(pair)owner=lumen_view_transient_for(view,pair->members[0].con->view)?pair->members[0].con:pair->members[1].con;
   view->container->lumen_pair_dialog_owner=owner->node.id;
   return space;
  }

@@ -237,6 +237,7 @@ json_object *ipc_json_get_version(void) {
  json_object_object_add(version, "native_window_groups", json_object_new_boolean(true));
  json_object_object_add(version, "native_window_group_presentation", json_object_new_boolean(true));
  json_object_object_add(version, "native_window_group_selector", json_object_new_boolean(true));
+ json_object_object_add(version, "native_window_group_membership", json_object_new_boolean(true));
 	json_object_object_add(version, "desktop_rehome", json_object_new_boolean(true));
 	json_object_object_add(version, "native_window_relationships", json_object_new_boolean(true));
 
