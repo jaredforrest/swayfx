@@ -18,6 +18,10 @@
 struct sway_cursor {
 	struct sway_seat *seat;
 	struct wlr_cursor *cursor;
+	uint64_t lumen_titlebar_id;
+	uint32_t lumen_titlebar_time;
+	double lumen_titlebar_x, lumen_titlebar_y;
+
 	struct {
 		double x, y;
 		struct sway_node *node;

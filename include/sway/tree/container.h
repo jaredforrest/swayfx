@@ -67,6 +67,17 @@ struct sway_container_state {
 	double content_width, content_height;
 };
 
+struct sway_lumen_placement {
+ char *workspace;
+ uint64_t parent_id;
+ int index;
+ bool floating;
+ struct wlr_box box;
+ double width_fraction, height_fraction;
+ enum sway_container_border border;
+ enum sway_fullscreen_mode fullscreen;
+};
+
 struct sway_container {
 	struct sway_node node;
 	struct sway_view *view;
@@ -82,6 +93,7 @@ struct sway_container {
 
 		struct sway_text_node *title_text;
 		struct sway_text_node *marks_text;
+		struct sway_text_node *traffic[3];
 	} title_bar;
 
 	struct {
@@ -139,6 +151,8 @@ struct sway_container {
 	// Both hidden and visible scratchpad containers have scratchpad=true.
 	// Hidden scratchpad containers have a NULL parent.
 	bool scratchpad;
+ struct sway_lumen_placement *lumen_minimized, *lumen_filled, *lumen_hidden, *lumen_desktop_hidden;
+ bool lumen_app_hidden;
 
 	// Stores last output size and position for adjusting coordinates of
 	// scratchpad windows.
@@ -185,6 +199,17 @@ struct sway_container {
 struct sway_container *container_create(struct sway_view *view);
 
 void container_destroy(struct sway_container *con);
+bool container_lumen_action_enabled(struct sway_container *con, int action);
+void container_lumen_minimize(struct sway_container *con);
+void container_lumen_fill(struct sway_container *con);
+void container_lumen_restore(struct sway_container *con);
+void container_lumen_show_desktop(int mode);
+bool container_lumen_configure(const char *setting, const char *value);
+void container_lumen_titlebar_action(struct sway_container *con);
+void container_lumen_tile(struct sway_container *con, int column, int row, int columns, int rows);
+void container_lumen_hide(struct sway_container *con);
+void container_lumen_unhide(struct sway_container *con);
+void container_lumen_placement_free(struct sway_lumen_placement *placement);
 
 void container_begin_destroy(struct sway_container *con);
 
