@@ -244,6 +244,12 @@ static void container_move_to_workspace(struct sway_container *container,
 	workspace_focus_fullscreen(workspace);
 }
 
+void lumen_space_transfer_move(struct sway_container *con, struct sway_workspace *target) {
+ struct sway_workspace *old=con->pending.workspace;
+ container_move_to_workspace(con,target);
+ container_end_mouse_operation(con);
+ arrange_workspace(old);arrange_workspace(target);
+}
 static void container_move_to_container(struct sway_container *container,
 		struct sway_container *destination) {
 	if (container == destination

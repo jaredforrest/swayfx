@@ -51,6 +51,7 @@ struct sway_node {
 };
 
 void node_init(struct sway_node *node, enum sway_node_type type, void *thing);
+size_t node_next_id(void);
 
 const char *node_type_to_str(enum sway_node_type type);
 
