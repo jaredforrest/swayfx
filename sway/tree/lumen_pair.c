@@ -326,6 +326,12 @@ static bool replace(struct sway_container *kept,struct sway_container *replaceme
 }
 json_object *lumen_pair_json(struct sway_container *con) {
  json_object *state=json_object_new_object();
+ struct sway_lumen_placement *restore=con->lumen_pair_restore;
+ if(con->lumen_pair && con->lumen_pair->parent!=con) {
+  int index=con->lumen_pair->members[1].con==con;
+  restore=con->lumen_pair->members[index].restore;
+ }
+ json_object_object_add(state,"restore_workspace",restore?json_object_new_string(restore->workspace):NULL);
  json_object_object_add(state,"version",json_object_new_int(1));
  json_object_object_add(state,"eligible",json_object_new_boolean(eligible(con)));
  json_object_object_add(state,"survivor",json_object_new_boolean(con->lumen_pair_restore!=NULL));
