@@ -843,6 +843,7 @@ void view_map(struct sway_view *view, struct wlr_surface *wlr_surface,
 	}
 	view->surface = wlr_surface;
 	view_populate_pid(view);
+	container_lumen_show_desktop(0);
 	view->container = container_create(view);
 
 	if (view->ctx == NULL) {
@@ -1056,6 +1057,8 @@ void view_unmap(struct sway_view *view) {
 
 void view_update_size(struct sway_view *view) {
 	struct sway_container *con = view->container;
+	// Explicit desktop placement owns the outer rectangle, including resize-increment clients.
+	if (con->lumen_filled) return;
 	con->pending.content_width = view->geometry.width;
 	con->pending.content_height = view->geometry.height;
 	container_set_geometry_from_content(con);
