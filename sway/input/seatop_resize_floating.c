@@ -1,4 +1,5 @@
 #include <limits.h>
+#include "sway/ipc-server.h"
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include "sway/desktop/transaction.h"
@@ -28,6 +29,9 @@ static void handle_button(struct sway_seat *seat, uint32_t time_msec,
 		container_set_resizing(con, false);
 		arrange_container(con); // Send configure w/o resizing hint
 		transaction_commit_dirty();
+		if (con->pending.width != e->ref_width || con->pending.height != e->ref_height) {
+			ipc_event_window(con, "lumen_geometry");
+		}
 		seatop_begin_default(seat);
 	}
 }
