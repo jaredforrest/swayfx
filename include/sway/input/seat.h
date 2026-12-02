@@ -79,9 +79,12 @@ struct sway_drag {
 	struct sway_seat *seat;
 	struct wlr_drag *wlr_drag;
 	struct wl_listener destroy;
+	struct wl_listener lumen_drop;
 };
 
 struct sway_seat {
+	bool lumen_drag_active;
+	uint64_t lumen_drag_serial;
 	struct wlr_seat *wlr_seat;
 	struct sway_cursor *cursor;
 
